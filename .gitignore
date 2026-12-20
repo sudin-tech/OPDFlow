@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+blob-report/
+.vercel/
+
+# Environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+!.env.test.example
+
+# Local generated data
+.tmp/
+tmp/
+outbox/
+.dev-storage/
+uploads/
+
+# Prisma generated client
+src/generated/
+prisma/generated/
+
+# Editor and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.shared.json
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Local tooling caches
+.eslintcache
+.cache/

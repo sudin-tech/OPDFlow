@@ -1,0 +1,264 @@
+# Database Design — OPDFlow
+
+The database is Supabase PostgreSQL managed with Prisma. Prisma owns schema evolution; raw SQL migrations add what Prisma cannot express (RLS policies, grants, exclusion constraints, helper functions, Realtime publication membership). Time is stored in UTC `timestamptz(6)`; day boundaries are computed in the clinic's timezone (`Asia/Kathmandu` by default).
+
+Conventions: UUID primary keys (`gen_random_uuid()`), `created_at`/`updated_at timestamptz` on mutable tables, `snake_case` plural table names, Prisma model names `PascalCase` with `@@map`, money `NUMERIC(12,2)` (never floating point), enums as PostgreSQL enums or constrained text (Prisma enums). All tenant tables carry `clinic_id` with a foreign key and an index; queries always include it.
+
+## 1. Entity overview
+
+```
+auth_users ──┬──< clinic_memberships >── clinics ──< clinic_opening_hours
+             │                              │   ├──< departments ──< services
+             │                              │   ├──< clinic_invitations
+             │                              │   ├──< doctor_profiles ──< doctor_availability
+             │                              │   ├──< patient_profiles ──< appointments
+             │                              │   │                       ──< queue_entries ──< queue_events
+             │                              │   │                       │        └──< doctor_allocations
+             │                              │   │                       └──< consultations ──< prescriptions ──< prescription_items
+             │                              │   │                                          └──< lab_orders ──< lab_order_items
+             │                              │   │                                          └──< documents ──< document_shares ──< document_share_accesses
+             │                              │   ├──< queue_counters
+             │                              │   ├──< lab_tests
+             │                              │   ├──< audit_logs
+             │                              │   └──< notifications
+             │                              ├──< user_preferences (active clinic)
+             └──< auth_sessions / auth_accounts
+separate: realtime_events, audit_logs (clinic_id nullable for platform events)
+```
+
+## 2. Auth and platform identity
+
+Better Auth owns identity. Its tables live in `public` with an `auth_` prefix and are revoked from `anon`/`authenticated`; only auth endpoints and the session-resolution middleware access them through the service path.
+
+| Table | Key columns | Notes |
+|---|---|---|
+| `auth_users` | `id uuid pk`, `name`, `email unique`, `email_verified`, `image`, `platform_role` nullable (`SUPER_ADMIN`), timestamps | ID is a UUID. `platform_role` is an additional non-input field; only service code/seed may set it. Name here is the account holder's name; staff `display_name` may come from membership title/profile |
+| `auth_sessions` | `id`, `user_id`, `token` (unique, hashed or opaque), `expires_at`, `ip_address`, `user_agent`, timestamps | Server-side sessions; cookie holds the session token |
+| `auth_accounts` | `id`, `user_id`, `provider_id` (`credential`), `account_id`, `password` (Argon2id hash), timestamps | No OAuth providers in MVP |
+| `auth_verifications` | `id`, `identifier`, `value`, `expires_at` | Password reset and verification tokens |
+| `user_preferences` | `user_id pk`, `active_clinic_id` nullable FK, `updated_at` | Persists active clinic per user; validated against an active membership on every use |
+
+## 3. Tenancy, clinics, and staff
+
+### `clinics`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `slug` | citext/text unique | Display route key, e.g. `demo-clinic`; lowercase, immutable after first display use unless admin changes with audit |
+| `name` | text | Legal/registered name |
+| `display_name` | text | Public-facing clinic name |
+| `logo_key` | text nullable | Storage key for logo (served through controlled endpoint, never a raw PHI path) or validated URL in local adapter |
+| `phone`, `email`, `address` | text nullable | Clinic contact, not patient data |
+| `timezone` | text default `Asia/Kathmandu` | IANA zone |
+| `currency` | text default `NPR` | Formatting only |
+| `status` | enum `ClinicStatus` | `ONBOARDING`, `ACTIVE`, `SUSPENDED` |
+| `onboarding_step` | text/int | Current/complete step shown in platform console |
+| `suspended_at` | timestamptz nullable | Set on suspension, cleared on reactivation |
+| `created_at`, `updated_at` | timestamptz | |
+
+Indexes: unique `slug`, index `status`.
+
+### `clinic_opening_hours`
+
+`id`, `clinic_id`, `day_of_week` 0–6, `opens_at` time, `closes_at` time, `is_closed` boolean. Unique `(clinic_id, day_of_week)`. Check `opens_at < closes_at` when open.
+
+### `departments` and `services`
+
+- `departments`: `id`, `clinic_id`, `name`, `code`, `description`, `is_active`, timestamps. Unique `(clinic_id, code)`.
+- `services`: `id`, `clinic_id`, `department_id` nullable, `name`, `code`, `default_duration_minutes` (int, check 5–480), `price` numeric(12,2) nullable, `is_active`, timestamps. Unique `(clinic_id, code)`.
+
+### `clinic_memberships`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `user_id` | uuid FK `auth_users` | |
+| `clinic_id` | uuid FK `clinics` | |
+| `role` | enum `MembershipRole` | `CLINIC_ADMIN`, `DOCTOR`, `NURSE`, `RECEPTIONIST`, `LAB_TECHNICIAN` |
+| `title` | text nullable | Display role/title for staff |
+| `display_name` | text | Name shown in staff UI/presence; defaults to account name |
+| `is_primary` | boolean default false | User's primary clinic convenience flag; active clinic is still server-validated |
+| `status` | enum `MembershipStatus` | `ACTIVE`, `SUSPENDED`, `REVOKED` |
+| `suspended_at`, `revoked_at` | timestamptz nullable | |
+| timestamps | | |
+
+Constraints/indexes: unique `(user_id, clinic_id)`, index `(clinic_id, status)`, index `(user_id, status)`. Partial unique index: at most one `ACTIVE` `CLINIC_ADMIN` per clinic is not required (multiple admins allowed), but the last active admin cannot be removed by service policy.
+
+### `clinic_invitations`
+
+`id`, `clinic_id`, `email`, `role` (membership role allowed to be invited; `CLINIC_ADMIN` allowed only by clinic admin/platform), `title`, `token_hash` unique, `invited_by` FK `auth_users`, `expires_at`, `accepted_at`, `accepted_by` nullable, `revoked_at`, timestamps. Partial unique index on `(clinic_id, lower(email))` where `accepted_at IS NULL AND revoked_at IS NULL` to prevent duplicate pending invites. Raw token is returned once and emailed via dev outbox; never stored.
+
+### `doctor_profiles`
+
+`id`, `clinic_id`, `membership_id` unique FK (`role` must be `DOCTOR`; enforce in service), `specialty`, `registration_number` nullable (not in realtime payloads), `consultation_minutes` int default 15 (check > 0), `is_accepting_queue` boolean default true, timestamps.
+
+### `doctor_availability`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `clinic_id` | uuid FK | |
+| `doctor_id` | uuid FK `doctor_profiles` | |
+| `day_of_week` | smallint 0–6 | Weekly template; date overrides can be added later |
+| `start_time`, `end_time` | time | check `start_time < end_time` |
+| `slot_minutes` | int | check > 0 and <= 240 |
+| `is_active` | boolean default true | |
+| `version` | int default 1 | For realtime version hints |
+| timestamps | | |
+
+Indexes: `(clinic_id, doctor_id, day_of_week)`. This table is in the realtime publication and has a SELECT policy for authenticated clinic staff matching the JWT clinic claim.
+
+## 4. Patients and appointments
+
+### `patient_profiles` (clinic-scoped identity)
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `clinic_id` | uuid FK | |
+| `patient_code` | text | Human-readable clinic code, e.g. `CLN-000123`; generated transactionally per clinic (counter or sequence per clinic) |
+| `full_name` | text | Never in realtime payloads |
+| `phone` | text | Normalized E.164 or Nepal local format; never in realtime |
+| `date_of_birth` | date nullable | Never in realtime |
+| `gender` | text nullable | Optional |
+| `address` | text nullable | Never in realtime |
+| `allergies_summary` | text nullable | Clinical warning shown prominently |
+| `linked_user_id` | uuid nullable FK `auth_users` | Portal account link; one account may link multiple profiles across clinics |
+| `created_by` | uuid FK `auth_users` | |
+| `version` | int default 1 | |
+| timestamps | | |
+
+Constraints/indexes: unique `(clinic_id, patient_code)`, search index `(clinic_id, phone)`, index `(clinic_id, full_name)` (trigram optional), index `(linked_user_id)`. A patient's data at clinic A is not visible at clinic B; separate profiles are distinct records even if linked to the same account.
+
+### `patient_counters` (optional)
+
+Per-clinic patient code sequence `(clinic_id pk, next_value)` incremented atomically inside the same transaction as patient creation, mirroring `queue_counters`. (May share a generic counter table; final choice in Phase 5 migration.)
+
+### `appointments`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `clinic_id` | uuid FK | |
+| `patient_id` | uuid FK `patient_profiles` | Composite FK with clinic_id preferred |
+| `doctor_id` | uuid FK `doctor_profiles` | |
+| `department_id`, `service_id` | uuid nullable FKs | |
+| `scheduled_start`, `scheduled_end` | timestamptz | check end > start |
+| `status` | enum `AppointmentStatus` | `REQUESTED`, `SCHEDULED`, `CONFIRMED`, `CHECKED_IN`, `IN_CONSULTATION`, `COMPLETED`, `CANCELLED`, `NO_SHOW` |
+| `reason` | text nullable | Short non-clinical reason; never broadcast |
+| `created_by` | uuid FK `auth_users` | |
+| `checked_in_at`, `cancelled_at`, `completed_at` | timestamptz nullable | |
+| `version` | int default 1 | Incremented on each mutation; used for realtime hints/events |
+| timestamps | | |
+
+Constraints/indexes:
+- Composite/tenant foreign keys are preferred so a patient from another clinic cannot be attached by ID.
+- Index `(clinic_id, scheduled_start)`, `(clinic_id, doctor_id, scheduled_start)`, `(clinic_id, status)`.
+- **Exclusion constraint** (raw SQL migration): `EXCLUDE USING gist (doctor_id WITH =, tstzrange(scheduled_start, scheduled_end, '[)') WITH &&) WHERE (status IN ('SCHEDULED','CONFIRMED','CHECKED_IN','IN_CONSULTATION'))` (requires `btree_gist`). Cancelled/no-show/completed slots do not block rebooking.
+- Appointment changes are in the realtime publication; change events carry only IDs/status/doctor/time fields if broadcast.
+
+## 5. Queue and doctor allocation
+
+### `queue_counters`
+
+`clinic_id uuid`, `counter_date date`, `next_value integer not null default 1`, primary key `(clinic_id, counter_date)`. Token generation uses one atomic upsert/increment in the queue-entry transaction. Counter date is the clinic-local day.
+
+### `queue_entries`
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `clinic_id` | uuid FK | |
+| `counter_date` | date | Clinic-local day; part of token uniqueness |
+| `token_number` | integer | Unique `(clinic_id, counter_date, token_number)` |
+| `patient_id` | uuid FK `patient_profiles` | never in realtime payloads |
+| `appointment_id` | uuid nullable FK `appointments` | present when checked in from an appointment |
+| `department_id`, `service_id` | uuid nullable FKs | |
+| `priority` | enum `QueuePriority` | `EMERGENCY`, `HIGH`, `NORMAL` |
+| `status` | enum `QueueStatus` | `WAITING`, `CALLED`, `IN_CONSULTATION`, `COMPLETED`, `SKIPPED`, `CANCELLED` |
+| `waiting_since` | timestamptz | Original wait start; preserved via carried credit on re-entry |
+| `carried_wait_seconds` | integer default 0 | Wait credit from a skipped predecessor |
+| `reentry_of_id` | uuid nullable self-FK | Links a re-entry to the skipped entry |
+| `assigned_doctor_id` | uuid nullable FK `doctor_profiles` | Current allocation |
+| `consultation_id` | uuid nullable | Set when consultation exists (FK added later or via relation) |
+| `called_at`, `started_at`, `ended_at`, `skipped_at`, `completed_at`, `cancelled_at` | timestamptz nullable | |
+| `created_by` | uuid FK `auth_users` | |
+| `version` | int default 1 | |
+| timestamps | | |
+
+Constraints/indexes:
+- Partial unique index: one active (`WAITING`, `CALLED`, `IN_CONSULTATION`) queue entry per appointment where `appointment_id IS NOT NULL`. Also a service rule prevents duplicate active entries for the same patient/clinic unless explicitly re-entered; a partial index can enforce one active entry per `(clinic_id, patient_id)` where active.
+- Index `(clinic_id, counter_date, status)`, `(clinic_id, assigned_doctor_id, status)`, `(clinic_id, priority, waiting_since)`.
+- Queue entries are in the realtime publication. The score is computed from `priority`, `waiting_since`, `carried_wait_seconds`, and current time rather than stored as a mutable countdown; optional cached `effective_score` may be stored for query convenience but is always recomputed in the service order test.
+
+### `doctor_allocations`
+
+`id`, `clinic_id`, `queue_entry_id`, `doctor_id`, `method` enum `AUTO|MANUAL`, `load_score` numeric, `explanation` jsonb (weights, candidate list, counts, chosen reason), `override_reason` text nullable (required when MANUAL), `allocated_by` uuid nullable (`NULL` for AUTO), `allocated_at`, `released_at` nullable, timestamps. Index `(clinic_id, queue_entry_id)`, `(clinic_id, doctor_id, allocated_at)`. Immutable history: releasing/creating an allocation inserts a new row or sets `released_at`; never overwrite an existing explanation.
+
+### `queue_events` (append-only)
+
+`id`, `clinic_id`, `queue_entry_id`, `type` (e.g. `created`, `called`, `skipped`, `reentered`, `started`, `completed`, `cancelled`, `priority_changed`, `manual_allocated`), `from_status`, `to_status`, `actor_user_id` nullable, `metadata` jsonb (IDs/reasons only, no PHI), `created_at`. No updates/deletes by application. Index `(clinic_id, created_at)`, `(clinic_id, queue_entry_id, created_at)`.
+
+## 6. Clinical records, prescriptions, and lab
+
+### `consultations`
+
+`id`, `clinic_id`, `patient_id`, `doctor_id`, `appointment_id` nullable, `queue_entry_id` nullable, `status` (`IN_PROGRESS`, `COMPLETED`, `AMENDED`), `chief_complaint` text nullable, `vitals` jsonb nullable (structured: BP, pulse, temperature, SpO2, weight, height), `notes` text nullable, `diagnosis` text nullable, `follow_up_at` timestamptz nullable, `follow_up_note` text nullable, `started_at`, `completed_at` nullable, `created_by`, `updated_by`, `version`, timestamps. Index `(clinic_id, patient_id, started_at desc)`, `(clinic_id, doctor_id, started_at desc)`, `(clinic_id, appointment_id)`.
+
+Clinical content is never sent over Realtime. Broadcasts only signal `consultation.started` / `.updated` / `.completed` with IDs/status/version.
+
+### `prescriptions` and `prescription_items`
+
+- `prescriptions`: `id`, `clinic_id`, `consultation_id` unique FK, `notes` text nullable, `created_by`, timestamps, `version`. One or more prescriptions per consultation could be allowed; MVP one active prescription document per consultation.
+- `prescription_items`: `id`, `clinic_id`, `prescription_id`, `medication_name`, `dose`, `route`, `frequency`, `duration`, `instructions` text nullable, `sort_order`. Allergen warnings are shown from patient profile at prescribing time.
+
+### `lab_tests`, `lab_orders`, `lab_order_items`
+
+- `lab_tests` (clinic catalogue): `id`, `clinic_id`, `name`, `code`, `is_active`, timestamps. Unique `(clinic_id, code)`.
+- `lab_orders`: `id`, `clinic_id`, `patient_id`, `consultation_id` nullable, `ordered_by` FK `auth_users`, `priority` enum `QueuePriority` (reuse or dedicated `LabPriority`), `status` enum `LabOrderStatus` (`ORDERED`, `SAMPLE_COLLECTED`, `PROCESSING`, `RESULT_READY`, `CANCELLED`), `notes` text nullable, `ordered_at`, `completed_at` nullable, `version`, timestamps.
+- `lab_order_items`: `id`, `clinic_id`, `lab_order_id`, `lab_test_id` nullable, `test_name`, `status` (`PENDING`, `COMPLETED`, `CANCELLED`), `result_summary` text nullable (or free-text result; never broadcast), `result_value` text nullable, `result_unit` text nullable. Results may also be attached as documents. Lab order status changes broadcast IDs/priority/status only.
+
+### `documents`, `document_shares`, `document_share_accesses`
+
+- `documents`: `id`, `clinic_id`, `patient_id`, `consultation_id` nullable, `lab_order_id` nullable, `uploaded_by`, `kind` enum `DocumentKind` (`LAB_REPORT`, `REFERRAL`, `PRESCRIPTION_SCAN`, `CONSENT`, `IDENTITY`, `OTHER`), `status` enum `DocumentStatus` (`PENDING`, `READY`, `QUARANTINED`, `DELETED`), `storage_key` text unique (opaque, never exposed in payloads), `mime_type`, `size_bytes` bigint, `checksum_sha256` nullable, `title` text nullable (never broadcast), timestamps. Index `(clinic_id, patient_id, created_at desc)`, `(clinic_id, status)`.
+- `document_shares`: `id`, `clinic_id`, `document_id`, `created_by`, `token_hash` unique (SHA-256 of a random 256-bit token), `expires_at`, `max_accesses` int nullable, `access_count` int default 0, `revoked_at` nullable, timestamps. The raw token is returned once at creation and never stored/logged.
+- `document_share_accesses` (append-only): `id`, `share_id`, `accessed_at`, `ip_hash` nullable (salted hash, not raw IP where avoidable), `user_agent` truncated nullable. No updates/deletes by application.
+
+There is no public document bucket; storage paths are never exposed in realtime payloads, and titles are excluded from every broadcast.
+
+## 7. Platform, audit, realtime, notifications
+
+### `audit_logs` (append-only)
+
+`id`, `clinic_id` nullable (null for platform-only events), `actor_user_id` nullable (null for system/seed), `action` text (stable dotted code, e.g. `clinic.created`, `staff.invited`, `queue.manual_allocated`, `document.shared`, `document.share_accessed`, `auth.sign_in_failed`), `entity_type` text nullable, `entity_id` uuid/text nullable, `metadata` jsonb (IDs, changed field names, reason codes; never passwords/tokens/clinical text), `ip_hash` nullable, `created_at`. Index `(clinic_id, created_at desc)`, `(actor_user_id, created_at desc)`, `(action, created_at desc)`. No update/delete policy or application path for `authenticated`.
+
+### `realtime_events`
+
+Defined in `docs/REALTIME.md` section 5.1. Index `(published_at, created_at)` for drain, `(clinic_id, created_at)` for admin history, primary key `id`. Retained for 7 days; purge in drain/maintenance only. Payload is the sanitized envelope. RLS: no access from `authenticated`/`anon`; only service path/admin endpoint (which returns aggregates, not payloads to platform UI).
+
+### `notifications`
+
+`id`, `user_id`, `clinic_id` nullable, `kind` text (template key), `entity_type` nullable, `entity_id` nullable, `read_at` nullable, `created_at`. No free-text clinical content required; UI composes text from kind and fetched data. Index `(user_id, read_at, created_at desc)`.
+
+### `platform_metrics` / analytics
+
+Not a PHI-bearing table. Platform aggregates are computed on demand with SQL `COUNT(*)` grouped by clinic and date from clinics, memberships, appointments, queue entries; no patient identifiers selected. Clinic analytics are computed from appointments, queue entries, queue events, consultations and consultations' timestamps, scoped to clinic and range. If a materialized view or cache is added later, it must contain no direct identifiers and must be documented in a migration and `docs/DECISIONS.md`.
+
+## 8. RLS and grants summary
+
+- Enable RLS on every public table. Revoke all default privileges from `anon`, `authenticated`; grant only what the policies below require.
+- Tenant tables (clinics and everything with `clinic_id`): policies use `auth.jwt()` claims (`clinic_id`, `app_role`, `sub`) and the same role rules as the API. Clinic-scoped data is only visible when `clinic_id = (auth.jwt() ->> 'clinic_id')::uuid` and the role is permitted. `SUPER_ADMIN` tokens have `clinic_id = null` and cannot read clinic tables; platform queries use the service path and select aggregates only.
+- Realtime publication tables: `SELECT` granted to `authenticated` only for `appointments`, `queue_entries`, `doctor_availability` with the policies in `docs/REALTIME.md` section 3.3.
+- `realtime.messages`: policies via `app.can_access_topic(realtime.topic())`; presence-only insert; no client broadcast insert.
+- Auth tables (`auth_*`), `realtime_events`, and service-only tables: no privileges for `anon`/`authenticated`.
+- The API service connection is not a superuser; tenant transactions run `SET LOCAL ROLE authenticated` with claims. Platform/auth operations use a dedicated service path whose queries must be reviewed and audited. (If G2 fails, follow the documented fallback in `docs/REALTIME.md`; never remove RLS from the Realtime path.)
+
+## 9. Indexing, integrity, and retention principles
+
+- Every foreign key that is filtered by tenant includes `clinic_id` in the index. Prefer composite foreign keys `(clinic_id, id)` so cross-tenant references fail at the database.
+- Every list endpoint has a matching index for its primary sort/filter (`clinic_id` + date/status/doctor).
+- Unique constraints handle duplicate active invitations, duplicate tokens per clinic/day, duplicate patient codes, and pending duplicate invitations.
+- Exclusion constraint protects doctor appointment slots; service transactions with row locks protect queue transitions and token counters.
+- Append-only tables (`queue_events`, `audit_logs`, `document_share_accesses`) have no update/delete route; retention is a policy decision documented in `docs/COMPLIANCE.md` and `docs/SECURITY.md`.
+- `realtime_events` retention is 7 days. No cron runs cleanup in MVP.

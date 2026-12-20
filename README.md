@@ -1,0 +1,98 @@
+# OPDFlow
+
+**Outpatient Department — Framework for Logical and Optimized Workflow.**
+
+OPDFlow is a multi-clinic outpatient department (OPD) management and digital health records platform designed for Nepal. It handles patient flow from appointment and check-in through priority queueing, doctor allocation, consultation records, documents, lab coordination, and real-data operational analytics.
+
+> Current status: **Phase 0 complete** — architecture and planning documented, repository initialized. The application is not yet implemented. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+
+## Academic and product context
+
+OPDFlow is built as a BCA 6th-semester project with commercial potential. It is held to production standards:
+
+- Real data only. No invented metrics, testimonials, or fake dashboards.
+- Demo data is realistic Nepali-context data, always labelled as demo, never mixed into real clinics.
+- Designed around privacy, tenant isolation, and accountability from the first migration.
+- Nepal privacy and health-data compliance is documented honestly; OPDFlow does not claim compliance until verified through legal review.
+
+## Stack
+
+| Layer | Choice |
+|---|---|
+| Frontend | Vite, React (JavaScript/JSX only), Tailwind CSS v4, Radix/shadcn primitives, Motion, React Router, TanStack Query, React Hook Form, Zod |
+| API | Node.js, Express, one Vercel serverless function (`api/[...path].js`) |
+| Auth | Better Auth (email + password, Argon2id via `hash-wasm`), database sessions, invitation-only accounts |
+| Database | Supabase PostgreSQL, Prisma ORM (transaction pooler for runtime, direct connection for migrations), raw SQL migrations for RLS, grants, exclusion constraints, and publication setup |
+| Realtime | Supabase Realtime: private Broadcast channels plus Postgres Changes limited to `appointments`, `queue_entries`, `doctor_availability`; server-minted HS256 JWTs |
+| Storage | Cloudflare R2 private bucket (opaque keys, presigned uploads, 60-second signed downloads) with a local adapter for development |
+| Email | Development outbox only in this project; no production email vendor is wired yet |
+| Testing | Vitest, React Testing Library, Supertest, Playwright |
+| Hosting | Vercel (frontend + single API function); Supabase; Cloudflare R2 |
+
+No TypeScript, no Socket.IO, no Redis, no second realtime provider, and no permanently running server process.
+
+## Quick start
+
+```bash
+# 1. Install dependencies (once Phase 1 lands)
+npm install
+
+# 2. Create local environment file
+cp .env.example .env
+
+# 3. Generate the Prisma client and apply migrations
+npm run db:generate
+npm run db:migrate
+
+# 4. Seed the demo clinic (labelled demo data only)
+npm run db:seed
+
+# 5. Run the app and API together
+npm run dev
+
+# 6. Quality gates
+npm run lint
+npm run test
+npm run build
+```
+
+The exact scripts and environment variables are established in Phase 1. Cloud project setup is in [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) and [`docs/STORAGE.md`](docs/STORAGE.md).
+
+## Documentation
+
+Read [`AGENTS.md`](AGENTS.md) first if you are contributing or working with an AI agent. The canonical visual contract is [`DESIGN.md`](DESIGN.md).
+
+| Document | Purpose |
+|---|---|
+| [`AGENTS.md`](AGENTS.md) | Rules for contributors and AI agents, repo map, workflow, definition of done |
+| [`DESIGN.md`](DESIGN.md) | Canonical visual design system and quality gates |
+| [`docs/PROJECT_SPEC.md`](docs/PROJECT_SPEC.md) | Problem statement, users, scope, requirements, algorithms |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System architecture, request flows, deployment topology |
+| [`docs/REALTIME.md`](docs/REALTIME.md) | Realtime design of record: channels, claims, RLS, payloads, failure matrix |
+| [`docs/DATABASE.md`](docs/DATABASE.md) | Data model, tenancy, indexing, retention |
+| [`docs/DATABASE_MIGRATIONS.md`](docs/DATABASE_MIGRATIONS.md) | Prisma + raw SQL migration workflow and guardrails |
+| [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) | Supabase project and key setup |
+| [`docs/VERCEL_DEPLOYMENT.md`](docs/VERCEL_DEPLOYMENT.md) | Vercel deployment, limits, environment configuration |
+| [`docs/STORAGE.md`](docs/STORAGE.md) | Cloudflare R2 document storage and sharing design |
+| [`docs/API.md`](docs/API.md) | API conventions, endpoint groups, error format, versioning |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Threat model, auth, RBAC, tenancy, RLS, privacy controls |
+| [`docs/COMPLIANCE.md`](docs/COMPLIANCE.md) | Nepal privacy and health-record obligations (not legal advice) |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Phases 0 through 11 and delivery gates |
+| [`docs/DECISIONS.md`](docs/DECISIONS.md) | Architecture decision records and tooling provenance |
+| [`docs/TESTING.md`](docs/TESTING.md) | Test strategy, quality gates, realtime and isolation tests |
+| [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md) | Current phase, completed work, verification gates, known gaps |
+| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | Notable changes by phase |
+
+## Design references and skills
+
+OPDFlow uses external design skills as audit and floor tools, never as an override of [`DESIGN.md`](DESIGN.md):
+
+- Hallmark (`nutlope/hallmark`) — floor rules and `sloplint` browser checks.
+- Unmistakable (`AntonioCardenas/unmistakable`) — 57-rule offline scanner and foundation checks.
+- agent-design-skill v2 (`TudeOrangBiasa/design-skill`) — 10 AI-slop tells and detector.
+
+Curated `DESIGN.md` samples from `VoltAgent/awesome-design-md` live in [`docs/design-references/awesome-design-md/`](docs/design-references/awesome-design-md/) for reference only. No brand identity, palette, or typeface from that library may be copied into OPDFlow.
+
+## Licence
+
+Project code is the work of the OPDFlow authors. Third-party skills and reference material retain their own licences; see [`docs/DECISIONS.md`](docs/DECISIONS.md).
