@@ -4,19 +4,31 @@ All notable changes to OPDFlow are recorded here. The project follows phase-base
 
 ## [Unreleased]
 
+### Added
+- Phase 2 design system: Tailwind v4 `@theme` tokens from `DESIGN.md` (light/public and display palettes, Inter + DM Sans type scale, radii, overlay shadow), self-hosted Fontsource Inter (400/500/600/700) and DM Sans (600/700) latin + latin-ext, base focus-visible, selection, scrollbar, reduced-motion, and `overflow-x: clip` styles.
+- Reusable Radix/shadcn-style UI primitives in `src/components/ui/`: Button, Input, Textarea, Label, Field, Select, Card, Badge, Dialog, Sheet, DropdownMenu, Tabs, Toast, Tooltip, Table, Pagination, Skeleton, Spinner, EmptyState, ErrorState, Avatar, PageHeader, FlowRail (accessible ordered list with status and diagram variants in light/display tones), TokenBadge/TokenNumber, and BrandMark.
+- Public landing page (`/`) per `DESIGN.md` §8.1 with real copy, Flow Rail diagram, how-the-day-runs steps, capability list, honest academic-project note, and working sign-in CTA; custom 404 page; favicon and apple-touch-icon.
+- Minimal working sign-in page (`/login`) using Better Auth `POST /api/auth/sign-in/email` with Zod validation, field/inline errors, pending state, and already-signed-in redirect; working sign-out from the clinic shell.
+- Authenticated clinic shell (`/app`): skip link, desktop sidebar, sticky topbar with clinic clock and account menu, mobile navigation Sheet, `/api/me`-driven clinic context and memberships, honest empty state for unavailable modules, and `RequireSession` pending/401/error-retry states.
+- Public waiting-room display shell (`/display/:clinicSlug`) on the dark display surface: clinic clock, Flow Rail stage, large tabular token numerals, current/upcoming lists, priority chips, empty/connecting/offline/reconnecting/404 states, 5-second polling, and no patient names.
+- Public API `GET /api/public/display/:slug` (`server/modules/public/public.routes.js`, `server/lib/clinic-time.js`): 120/min/IP rate limit, ACTIVE clinics only, clinic-timezone day boundary, sanitized clinic/day/serverTime/current (up to 3 called or in-consultation)/upcoming (up to 5 waiting ordered by queue score), 400 malformed slug, 404 unknown or suspended clinic, no patient identifiers or relations.
+- New tests: `tests/integration/public-display.test.js` (5), `tests/unit/clinic-time.test.js` (3), `tests/unit/format.test.js` (3); rewritten `tests/e2e/smoke.spec.js` (5 Playwright smoke tests covering landing, sign-in validation, shell redirect, display 404, app 404).
+
 ### Changed
+- Lazy-loaded client routes for `/login`, `/app`, and `/display/:clinicSlug`; font CSS limited to latin/latin-ext subsets; Toast and Tooltip providers now wrap only the authenticated app shell to keep public routes lighter.
 - Hosted Supabase compatibility: removed the `ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY` statement from pre-release migration `20261220090100_security_baseline` (hosted Supabase owns `realtime.messages` with `supabase_realtime_admin`, already enables RLS, and allows `postgres` only policy statements through `supautils`); local shim already enables RLS on its stand-in table.
 - Added `certs/supabase-root-2021.crt` (pinned Supabase Root 2021 CA) and `vercel.json` `includeFiles: "certs/**"` so hosted pooler connections can use `sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt`.
 - Added optional `SUPABASE_JWT_KID` (validated env variable) and `kid` protected-header support in `signRealtimeToken` and the `verify:realtime` script so tokens signed with an imported shared-secret HS256 signing key select the active Supabase key; `GET /api/realtime/token` includes the `kid`. Legacy JWT secrets continue without `kid`.
-- Documented hosted Supabase session-pooler usage, migration ownership constraints, CA pinning, HS256 signing-key import/rotation (`kid`), and current G1–G4 status.
+- Documented hosted Supabase session-pooler usage, migration ownership constraints, CA pinning, HS256 signing-key import/rotation (`kid`), Phase 2 decisions (ADR-027/ADR-028), and current G1–G4 status.
 
 ### Verification
 - Hosted Supabase: migrations applied; G1 Passed (imported shared-secret HS256 key, `kid` header, allowed subscribe + server Broadcast + denials), G2 Passed, G3 Passed; G4 Blocked (no Vercel preview URL).
 - `npm run verify:realtime` (hosted): 3 Passed, 1 Blocked, 0 Failed.
-- `npm run lint`, `npm run test` (127 tests), `npm run build`, `npm run test:e2e` (2 smoke tests) pass after the `kid` support change (2026-12-21).
+- `npm run lint` (0 errors, 6 advisory react-refresh warnings), `npm run test` (15 files / 138 tests), `npm run build` (591.55 kB / 180.67 kB gzip shared chunk; lazy routes), `npm run test:e2e` (5 Playwright smoke tests) pass (2026-12-21).
+- Advisory scanners: Unmistakable `detect_slop.py src` clean (with documented UNM-29 waivers) and P0/P1 clean on repo root (3 P2 SEO items deferred pending production domain); agent-design-skill detector 0 findings on `dist`; Hallmark `sloplint` UI checks clean with documented waivers for the CSS stamp and `DESIGN.md`-pinned palette tokens. Manual viewport review passed at 1440×900 and 390×844 with no horizontal overflow.
 
 ### Planned
-- Phase 2 onward per `docs/ROADMAP.md`.
+- Phase 3 onward per `docs/ROADMAP.md`.
 
 ## [0.2.0-phase1] — 2026-12-21
 

@@ -41,7 +41,7 @@ export async function apiFetch(path, options = {}) {
   }
 
   if (!response.ok) {
-    const error = payload?.error;
+    const error = payload?.error || payload;
     throw new ApiError(
       response.status,
       error?.code || 'REQUEST_FAILED',

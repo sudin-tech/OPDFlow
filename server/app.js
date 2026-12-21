@@ -11,6 +11,7 @@ import { requestLogger } from './middleware/request-logger.js';
 import { notFoundHandler, errorHandler } from './middleware/error-handler.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { meRouter } from './modules/me/me.routes.js';
+import { publicRouter } from './modules/public/public.routes.js';
 import { realtimeRouter } from './modules/realtime/realtime.routes.js';
 
 export function createApp() {
@@ -34,6 +35,7 @@ export function createApp() {
 
   const apiRouter = Router();
   apiRouter.use(healthRouter);
+  apiRouter.use(publicRouter);
   apiRouter.use(meRouter);
   apiRouter.use(realtimeRouter);
   app.use('/api', apiRouter);

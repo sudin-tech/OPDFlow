@@ -6,9 +6,11 @@ Last updated: 2026-12-21
 
 - **Phase 0 — Discovery, architecture, planning, tooling: Complete** (committed `584a42c`, pushed to `origin/main`).
 - **Phase 1 — Full-stack project foundation: Implemented and committed locally (`d3dfb6a`); local gates green, hosted G1/G2/G3 pass, G4 blocked.**
-  - `npm run lint`, `npm run test` (127 tests), `npm run build`, `npm run test:e2e` (2 smoke tests) pass after the realtime key-ID support change (re-run 2026-12-21).
   - `npm run verify:realtime`: **G1 Passed** (custom HS256 JWT accepted on hosted Supabase Realtime), **G2 Passed** (hosted Supabase transaction pooler), **G3 Passed** (local PostgreSQL 17.5 + shim); **G4 Blocked** (no Vercel preview URL). See gate table.
-- Repository: `E:\opd`, branch `main`, remote `origin` = `https://github.com/sudin-tech/OPDFlow.git`; local Phase 1 commits are not pushed yet.
+- **Phase 2 — Design system, app shell, and public/display shells: Implemented and verified locally (committed on `main`).**
+  - `npm run lint` (0 errors, 6 advisory react-refresh warnings), `npm run test` (15 files / 138 tests), `npm run build` (index 591.55 kB / 180.67 kB gzip, lazy routes for `/login`, `/app`, `/display/:slug`), `npm run test:e2e` (5 Playwright smoke tests) pass on 2026-12-21.
+  - Design scanners: Unmistakable `detect_slop.py` clean on `src` (0 findings after documented UNM-29 waivers) and P0/P1 clean on `.` (3 P2 SEO items deferred until a production domain exists); agent-design-skill detector 0 findings on `dist`; Hallmark `sloplint` has no UI defects (only the skill-specific CSS stamp FAIL and token-palette warnings waived because `DESIGN.md` pins those tokens). Manual viewport review at 1440×900, 390×844, and display empty/404 states passed with no horizontal overflow.
+- Repository: `E:\opd`, branch `main`, remote `origin` = `https://github.com/sudin-tech/OPDFlow.git`; local Phase 1 and Phase 2 commits are not pushed yet.
 
 ## Completed in Phase 0
 
@@ -39,6 +41,22 @@ Last updated: 2026-12-21
 - [x] Tests: unit (env, rate limit, claims, realtime token, payload snapshot/forbidden keys), integration (auth, health, realtime token, Vercel entry), database (withTenant, RLS/grants/constraints/topic authorization, migrations from scratch), E2E smoke (health + foundation/404).
 - [x] Gate results G1–G4 recorded below.
 - [x] Commit `chore: establish full-stack project foundation` (`d3dfb6a`, local).
+
+## Phase 2 checklist
+
+- [x] `src/styles/app.css`: Tailwind v4 `@theme` tokens from `DESIGN.md` (light app/public palette, display palette, Inter/DM Sans type scale, 4/6/8/12 px radii, overlay shadow), base focus-visible, selection, scrollbar, reduced-motion, and `overflow-x: clip` rules.
+- [x] Self-hosted fonts via `@fontsource/inter` (400/500/600/700) and `@fontsource/dm-sans` (600/700), latin + latin-ext subsets imported in `src/main.jsx`.
+- [x] UI primitives in `src/components/ui/`: Button, Input, Textarea, Label, Field, Select, Card, Badge, Dialog, Sheet, DropdownMenu, Tabs, Toast, Tooltip, Table, Pagination, Skeleton, Spinner, EmptyState, ErrorState, Avatar, PageHeader, FlowRail (status + diagram variants, light + display tones), TokenBadge/TokenNumber, BrandMark.
+- [x] App shell (`/app`): skip link, desktop sidebar, sticky topbar with clinic clock and account menu, mobile Sheet, `/api/me`-driven clinic context and memberships, honest empty state for queue/appointment modules, working sign-out via Better Auth, unavailable modules hidden; `RequireSession` handles pending, 401, and error/retry states.
+- [x] Public landing (`/`) per `DESIGN.md` §8.1: real copy, Flow Rail diagram, how-the-day-runs steps, capability list, honest academic-project note, working sign-in CTA, footer; no fake metrics or proof.
+- [x] Minimal working sign-in page (`/login`) with Zod validation, Better Auth email/password submission, inline/field errors, pending state, already-signed-in redirect; no dead forms.
+- [x] Public waiting-room display (`/display/:clinicSlug`): dark display surface, live clinic clock, Flow Rail stage, large token numerals, current/upcoming lists, priority chips, empty state, connecting/offline/reconnecting states, 404 state, 5-second polling footer; never shows patient names.
+- [x] Server `GET /api/public/display/:slug` in `server/modules/public/public.routes.js` with `server/lib/clinic-time.js`: public, 120/min/IP rate limit, active clinics only, sanitized clinic/time/current/upcoming fields, clinic-timezone day boundary, queue-score ordering for upcoming, 404 for unknown/suspended, 400 for invalid slug; mounted in `server/app.js`.
+- [x] 404 page (`*`) with return-home link.
+- [x] Route tree in `src/router.jsx`: static `/` and `*`, lazy `/login`, `/app` (+ overview index), `/display/:clinicSlug`; document titles on every page.
+- [x] Tests: `tests/integration/public-display.test.js` (sanitized payload, empty lists, ordering/limits, invalid slug, unknown/suspended, 429 rate limit; no patient PII), `tests/unit/clinic-time.test.js`, `tests/unit/format.test.js`, and rewritten `tests/e2e/smoke.spec.js` covering health, landing → sign-in validation, unauthenticated shell redirect, display 404, and app 404.
+- [x] Design checks: scanners run (see current state), manual viewport/screenshot review at 1440×900 and 390×844 for landing, sign-in, display, 404, and signed-in app shell plus mobile sheet; no horizontal overflow.
+- [x] Commit Phase 2 (`feat(ui): ...`).
 
 ## Hosted Supabase connection work (2026-12-21)
 
@@ -81,10 +99,13 @@ No realtime feature may be declared working until G1 and G2 are Passed or an own
 - Hosted Vercel function execution (G4) remains unverified until a preview deployment is linked and `VERCEL_PREVIEW_URL` is set.
 - Supabase project settings still need owner review in the dashboard (disable unused Supabase Auth sign-ups); the imported shared-secret HS256 key is the active signing key and rotation/standby keys should be reviewed before production.
 - Tooling quirk: `npx skills add` clone failed via default HTTP/2 with connection reset; shallow HTTP/1.1 clone + manual placement succeeded. `TudeOrangBiasa/design-skill` master contains package 2.1.1; npm `agent-design-skill@2.1.2` was installed manually as v2.1.2.
-- `vite build` emits a chunk-size advisory for the initial single bundle (~570 kB); code-splitting is deferred until routes/features land.
+- Phase 2 public display polls `GET /api/public/display/:slug` every 5 seconds in unauthenticated mode; the 120/min/IP limiter is the in-memory local limiter (per-instance on serverless), so hosted deployment needs platform/WAF rate limiting before relying on it. Live authenticated display via `clinic:{id}:display` is Phase 10.
+- `vite build` still emits the 500 kB chunk-size advisory: the shared initial chunk is 591.55 kB (180.67 kB gzip) for React 19, React Router 8, TanStack Query, and base UI code; `/login`, `/app`, and `/display/:slug` are already lazy-loaded. Further vendor chunking is deferred until more routes report real measured need.
+- Phase 2 sign-in is the minimal email/password form at `/login`; invitation acceptance, password reset, route guards beyond `/app`, and explicit auth rate-limit messaging are Phase 3.
+- Unmistakable P2 SEO findings (canonical, og:image, JSON-LD) on `index.html` are deferred until a production domain exists; P0/P1 are clean. Hallmark `sloplint`'s CSS-stamp FAIL and default-Tailwind-palette warnings are waived because `DESIGN.md` owns tokens (including `#F8FAFC`/`#64748B`) and forbids skill-driven overwrites of `DESIGN.md`.
 
 ## Next actions
 
 1. Link a Vercel project, deploy a preview, set `VERCEL_PREVIEW_URL`, and rerun `verify:realtime` to close G4.
 2. Harden the hosted Supabase dashboard: disable unused Supabase Auth public sign-ups and review signing-key rotation/standby state.
-3. Once G4 is recorded as Passed (G1/G2/G3 are Passed), begin Phase 2 per `docs/ROADMAP.md`.
+3. Continue with Phase 3 per `docs/ROADMAP.md`: invitation acceptance, password reset (dev outbox links), active-clinic persistence, auth route guards, RBAC middleware/helpers, session/rate-limit error paths, auth integration + E2E tests.

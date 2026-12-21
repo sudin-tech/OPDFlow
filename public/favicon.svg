@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="OPDFlow">
+  <rect width="32" height="32" rx="6" fill="#0F766E"/>
+  <path d="M6 16h20" stroke="#CCFBF1" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="6" cy="16" r="2.5" fill="#0F766E" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="16" cy="16" r="2.5" fill="#0F766E" stroke="#FFFFFF" stroke-width="2"/>
+  <circle cx="26" cy="16" r="2.5" fill="#0F766E" stroke="#FFFFFF" stroke-width="2"/>
+</svg>
