@@ -23,7 +23,7 @@ This document is authoritative for every realtime concern: identity, channels, d
 1. Resolve the Better Auth session and user server-side. Never accept `userId`, `clinicId`, or role from the request body or query for authorization. An optional context (`platform`) is accepted only for a verified `SUPER_ADMIN`.
 2. In clinic context, resolve the user's active clinic membership server-side. Membership must be `ACTIVE`; the clinic must have status `ACTIVE`. Suspended clinics and suspended/revoked memberships are refused (403).
 3. For a doctor, resolve the doctor profile ID for that membership; include `doctor_id` only when applicable.
-4. Sign a compact JWT with HS256 and `SUPABASE_JWT_SECRET` (the legacy JWT secret from Supabase project settings). Set a 5-minute expiry. Return `{ token, expiresAt, clinicId, role }` with `Cache-Control: no-store`.
+4. Sign a compact JWT with HS256 and `SUPABASE_JWT_SECRET` (the legacy JWT secret, or a shared-secret HS256 signing key from Supabase JWT signing keys). Set a 5-minute expiry. Return `{ token, expiresAt, clinicId, role }` with `Cache-Control: no-store`.
 5. Rate limit minting per session/user. Log issuance without the token.
 
 ### 2.2 Claims
@@ -46,7 +46,7 @@ No clinical or personal data goes in claims. `app_role` is the active context ro
 - Use a small, audited JWT implementation (for example `jose`) with explicit `HS256`; reject `none` and algorithm confusion. Secret comes only from `SUPABASE_JWT_SECRET`, never from client config.
 - `sub` must be a UUID. Better Auth is configured so user IDs are UUIDs.
 - The client uses the Supabase client with an `accessToken` callback that calls `/api/realtime/token`; supabase-js applies the token to Realtime and refreshes before expiry.
-- **Gate G1** verifies that the target Supabase project accepts these tokens for private channel Realtime authorization. Projects that only offer asymmetric signing keys with no legacy HS256 secret fail G1; stop and follow section 11.
+- **Gate G1** verifies that the target Supabase project accepts these tokens for private channel Realtime authorization. Newer projects may default to an asymmetric signing key; the owner must supply a valid legacy JWT secret or a shared-secret HS256 signing key in `SUPABASE_JWT_SECRET` for this design. If no valid HS256 key can be configured, G1 fails; stop and follow section 11 rather than switching algorithms silently.
 
 ## 3. Channels and authorization
 

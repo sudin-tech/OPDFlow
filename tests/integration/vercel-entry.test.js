@@ -11,6 +11,8 @@ describe('Vercel single-function entry', () => {
     const vercel = JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8'));
     expect(Object.keys(vercel.functions)).toEqual(['api/[...path].js']);
     expect(vercel.functions['api/[...path].js'].runtime).toBe('nodejs24.x');
+    expect(vercel.functions['api/[...path].js'].includeFiles).toBe('certs/**');
+    expect(fs.existsSync(path.resolve('certs/supabase-root-2021.crt'))).toBe(true);
   });
 
   it('serves /api/health through the exported handler', async () => {

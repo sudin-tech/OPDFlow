@@ -4,6 +4,15 @@ All notable changes to OPDFlow are recorded here. The project follows phase-base
 
 ## [Unreleased]
 
+### Changed
+- Hosted Supabase compatibility: removed the `ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY` statement from pre-release migration `20261220090100_security_baseline` (hosted Supabase owns `realtime.messages` with `supabase_realtime_admin`, already enables RLS, and allows `postgres` only policy statements through `supautils`); local shim already enables RLS on its stand-in table.
+- Added `certs/supabase-root-2021.crt` (pinned Supabase Root 2021 CA) and `vercel.json` `includeFiles: "certs/**"` so hosted pooler connections can use `sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt`.
+- Documented hosted Supabase session-pooler usage, migration ownership constraints, CA pinning, and current G1–G4 status.
+
+### Verification
+- Hosted Supabase: migrations applied; G2 Passed; G3 Passed; G1 Failed (no valid HS256 signing secret; project JWKS exposes ES256 only); G4 Blocked (no Vercel preview URL).
+- `npm run lint`, `npm run test` (124 tests), `npm run build`, `npm run test:e2e` (2 smoke tests) pass after the correction.
+
 ### Planned
 - Phase 2 onward per `docs/ROADMAP.md`.
 

@@ -902,7 +902,10 @@ CREATE POLICY realtime_events_insert_clinic_staff ON realtime_events
 -- Realtime authorization
 -- ---------------------------------------------------------------------------
 
-ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY;
+-- Hosted Supabase already enables RLS on realtime.messages and owns it with
+-- `supabase_realtime_admin`. The `postgres` role cannot run ALTER TABLE on it;
+-- only policy statements are delegated through supautils. The local shim
+-- enables RLS when it creates its stand-in table, so do not ALTER TABLE here.
 
 DROP POLICY IF EXISTS opdflow_realtime_select ON realtime.messages;
 CREATE POLICY opdflow_realtime_select ON realtime.messages

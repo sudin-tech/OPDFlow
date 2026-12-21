@@ -11,10 +11,10 @@
 
 | Variable | Source | Used by | Notes |
 |---|---|---|---|
-| `DATABASE_URL` | Supabase Dashboard → Connect → Transaction pooler | API runtime | Host `aws-0-<region>.pooler.supabase.com`, port `6543`, user `postgres.<project-ref>`, database `postgres`, query `?pgbouncer=true&connection_limit=1&sslmode=require` |
-| `DIRECT_URL` | Supabase Dashboard → Connect → Direct connection (session/direct) | Prisma CLI (`migrate`, `db push` never in prod, `studio` if needed), seed | Host `db.<project-ref>.supabase.co` (or session pooler on `5432` if direct IPv6 is unavailable), port `5432`, `sslmode=require` |
+| `DATABASE_URL` | Supabase Dashboard → Connect → Transaction pooler | API runtime | Host `aws-0-<region>.pooler.supabase.com`, port `6543`, user `postgres.<project-ref>`, database `postgres`, query `?pgbouncer=true&connection_limit=1&sslmode=require` (use `sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt` when the pooler presents Supabase's private CA) |
+| `DIRECT_URL` | Supabase Dashboard → Connect → Direct connection (session/direct) | Prisma CLI (`migrate`, `db push` never in prod, `studio` if needed), seed | Host `db.<project-ref>.supabase.co` (or session pooler on `5432` if direct IPv6 is unavailable), port `5432`, `sslmode=require` (or the same pinned `sslmode=verify-full&sslrootcert=...` settings) |
 
-If the network does not route IPv6, use the Supabase **session pooler** URL for `DIRECT_URL` and keep `DATABASE_URL` on transaction pooler. Record any such deviation in `docs/IMPLEMENTATION_STATUS.md`.
+If the network does not route IPv6, use the Supabase **session pooler** URL for `DIRECT_URL` and keep `DATABASE_URL` on transaction pooler. Record any such deviation in `docs/IMPLEMENTATION_STATUS.md`. With the hosted pooler's private CA chain, pin `certs/supabase-root-2021.crt` and keep `verify-full`; never disable TLS verification or use `uselibpqcompat=true`.
 
 ## 3. Daily workflow
 
@@ -88,7 +88,7 @@ USING (
 
 A migration creates a schema (for example `app`), the helper `app.can_access_topic(topic text)` as `SECURITY DEFINER` with `SET search_path = ''`, strict parsing of the allowed topic patterns, and `auth.jwt()` claims. Grant `EXECUTE` only as needed. Policies on `realtime.messages` reference it. A full pattern is in `docs/REALTIME.md` section 3. The migration must be idempotent where practical (`CREATE OR REPLACE FUNCTION`, `DROP POLICY IF EXISTS`) and tested by attempting unauthorized topic reads and client broadcast inserts.
 
-Note: `realtime.messages` and publication metadata belong to Supabase's Realtime schema. Migrations that modify its policies may require elevated migration privileges available through the direct connection; verify on the hosted project and record the result. If the SQL editor is needed for a one-off check, capture the exact SQL back into a migration so the environment remains reproducible.
+Note: `realtime.messages` and publication metadata belong to Supabase's Realtime schema. On hosted Supabase, `realtime.messages` is owned by `supabase_realtime_admin`, RLS is already enabled, and the `postgres` role cannot run `ALTER TABLE` on it (it fails with `42501 must be owner of table messages`); policy statements work through `supautils`. Keep `ALTER TABLE realtime.messages ...` out of migrations and create only idempotent policies. The local `scripts/local-supabase-shim.sql` enables RLS when it creates its stand-in table. Verify policy DDL on the hosted project and record the result; if SQL editor is needed for a one-off check, capture the exact SQL back into a migration so the environment remains reproducible.
 
 ### 4.5 Realtime publication
 
@@ -148,4 +148,6 @@ export async function withTenant(ctx, fn) {
 - [ ] Migration applies on a clean database and rolls back cleanly in tests (or has a documented forward-fix strategy).
 - [ ] `npm run db:generate` produces the client; lint/tests/build pass.
 - [ ] Migration tested locally (G3 harness) and on hosted Supabase before release.
+- [ ] No `ALTER TABLE realtime.messages` in migrations (hosted ownership/RLS already configured); policies are idempotent.
+- [ ] Database connections verify TLS with the pinned root CA when using a private-CA pooler.
 - [ ] No secrets or real patient data in seed/migration files.
