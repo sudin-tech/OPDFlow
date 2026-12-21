@@ -26,10 +26,10 @@ From **Connect** (or Database settings):
 
 | Value | Use | Goes to |
 |---|---|---|
-| Transaction pooler URI (`...pooler.supabase.com:6543/postgres`) | API runtime Prisma | `DATABASE_URL` (append `?pgbouncer=true&connection_limit=1&sslmode=require`) |
-| Direct connection or Session pooler URI (`:5432`) | Migrations/seed via Prisma CLI | `DIRECT_URL` (append `?sslmode=require` if not present) |
+| Transaction pooler URI (`...pooler.supabase.com:6543/postgres`) | API runtime Prisma (serverless, many short-lived connections) | `DATABASE_URL` (append `?pgbouncer=true&connection_limit=1&sslmode=require`) |
+| Direct connection (`db.<ref>.supabase.co:5432`) **or** Session pooler (`...pooler.supabase.com:5432`) | Migrations/seed via Prisma CLI | `DIRECT_URL` (append `?sslmode=require` if not present) |
 
-If your network is IPv6-only/unsupported, use the session pooler URI for `DIRECT_URL` and note it in `docs/IMPLEMENTATION_STATUS.md`. Do not use the transaction pooler for migrations.
+Use the **transaction pooler** for runtime and the **direct connection or session pooler** for migrations — never the transaction pooler for migrations. Supabase's direct connection is IPv6-only unless the project has the IPv4 add-on; if `psql`/Prisma CLI cannot reach `db.<ref>.supabase.co:5432` from your network, use the session pooler URI instead (IPv4, port 5432, username `postgres.<project-ref>`) and note it in `docs/IMPLEMENTATION_STATUS.md`. Session mode keeps session state, so it supports migrations; transaction mode does not support prepared statements or query pipelining and is not suitable for migration tooling.
 
 ## 3. Auth settings
 
@@ -71,7 +71,7 @@ npm run db:seed        # only after migrations; synthesizes labelled demo data
 After the RLS/grants/publication migrations are applied:
 
 1. Confirm `supabase_realtime` publication contains only `appointments`, `queue_entries`, `doctor_availability`.
-2. Confirm `anon`/`authenticated` have no grants on `public` tables except `SELECT` on those three.
+2. Confirm `anon`/`authenticated` have no grants on service-only tables, and that tenant-table grants are guarded by the restrictive `app.is_api_transaction()` policies from `20261220090200_api_transaction_guard` (`app.api_transaction` is false outside `withTenant()`, including direct PostgREST calls with a Realtime JWT).
 3. Confirm `realtime.messages` policies exist and reject a client broadcast insert.
 4. Run `npm run verify:realtime` with the hosted env to record gates G1 and G2 (see `docs/REALTIME.md` section 11).
 
