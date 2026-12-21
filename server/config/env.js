@@ -53,6 +53,12 @@ const serverEnvSchema = z
 
     SUPABASE_SECRET_KEY: z.string().min(1),
     SUPABASE_JWT_SECRET: z.string().min(32, 'SUPABASE_JWT_SECRET must be at least 32 characters'),
+    SUPABASE_JWT_KID: z
+      .string()
+      .trim()
+      .max(128, 'SUPABASE_JWT_KID must be at most 128 characters')
+      .optional()
+      .transform((value) => (value ? value : undefined)),
     REALTIME_TOKEN_TTL_SECONDS: z.coerce.number().int().min(30).max(300).default(300),
 
     STORAGE_DRIVER: z.enum(['local', 'r2']).default('local'),

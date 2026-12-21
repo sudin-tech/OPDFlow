@@ -53,6 +53,43 @@ describe('realtime JWT signing', () => {
     expect(verified.claims.doctor_id).toBeUndefined();
   });
 
+  it('includes the active signing key ID in the protected header when configured', async () => {
+    const kid = '7a7c96f0-e0ad-483c-b609-4d1b41bd7826';
+    const signed = await signRealtimeToken(
+      { userId: USER_ID, appRole: 'RECEPTIONIST', clinicId: CLINIC_ID },
+      { secret: SECRET, kid, nowSeconds: NOW },
+    );
+    const [encodedHeader] = signed.token.split('.');
+    expect(JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8'))).toEqual({
+      alg: 'HS256',
+      typ: 'JWT',
+      kid,
+    });
+    const verified = await verifyRealtimeToken(signed.token, { secret: SECRET, nowSeconds: NOW });
+    expect(verified.valid).toBe(true);
+
+    const withoutKid = await signRealtimeToken(
+      { userId: USER_ID, appRole: 'RECEPTIONIST', clinicId: CLINIC_ID },
+      { secret: SECRET, nowSeconds: NOW },
+    );
+    const [plainHeader] = withoutKid.token.split('.');
+    expect(JSON.parse(Buffer.from(plainHeader, 'base64url').toString('utf8'))).toEqual({
+      alg: 'HS256',
+      typ: 'JWT',
+    });
+  });
+
+  it('rejects malformed kid values before signing', async () => {
+    for (const kid of ['', 'has space', 'x'.repeat(129), 123]) {
+      await expect(
+        signRealtimeToken(
+          { userId: USER_ID, appRole: 'NURSE', clinicId: CLINIC_ID },
+          { secret: SECRET, kid, nowSeconds: NOW },
+        ),
+      ).rejects.toThrow(/kid/i);
+    }
+  });
+
   it('includes doctor_id only for DOCTOR clinic tokens that provide one', async () => {
     const doctor = await signRealtimeToken(
       { userId: USER_ID, appRole: 'DOCTOR', clinicId: CLINIC_ID, doctorId: DOCTOR_ID },

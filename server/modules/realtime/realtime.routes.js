@@ -36,7 +36,7 @@ realtimeRouter.get('/realtime/token', requireAuth, async (req, res) => {
     const platform = assertPlatformAdmin(authState);
     signed = await signRealtimeToken(
       { userId: platform.userId, appRole: 'SUPER_ADMIN', clinicId: null, doctorId: null },
-      { secret: env.SUPABASE_JWT_SECRET, ttlSeconds: env.REALTIME_TOKEN_TTL_SECONDS },
+      { secret: env.SUPABASE_JWT_SECRET, kid: env.SUPABASE_JWT_KID, ttlSeconds: env.REALTIME_TOKEN_TTL_SECONDS },
     );
     logContext = { clinicId: null, role: 'SUPER_ADMIN' };
   } else {
@@ -54,7 +54,7 @@ realtimeRouter.get('/realtime/token', requireAuth, async (req, res) => {
         clinicId: tenant.clinicId,
         doctorId: tenant.role === 'DOCTOR' ? tenant.doctorId : null,
       },
-      { secret: env.SUPABASE_JWT_SECRET, ttlSeconds: env.REALTIME_TOKEN_TTL_SECONDS },
+      { secret: env.SUPABASE_JWT_SECRET, kid: env.SUPABASE_JWT_KID, ttlSeconds: env.REALTIME_TOKEN_TTL_SECONDS },
     );
     logContext = { clinicId: tenant.clinicId, role: tenant.role };
   }

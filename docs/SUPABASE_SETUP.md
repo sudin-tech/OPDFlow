@@ -19,12 +19,13 @@ From **Project Settings → API** (names may vary slightly by dashboard version)
 | Publishable key (`sb_publishable_...`) | API settings | `VITE_SUPABASE_PUBLISHABLE_KEY` (safe for browser) |
 | Secret key (`sb_secret_...`) or legacy `service_role` key | API settings (server-only) | `SUPABASE_SECRET_KEY` (never prefix with `VITE_`, never in client code) |
 | Legacy **JWT secret** or shared-secret HS256 signing key | Project Settings → JWT Signing Keys (or API → JWT Settings) | `SUPABASE_JWT_SECRET` (server-only) |
+| Key ID of the active shared-secret HS256 signing key | Project Settings → JWT Signing Keys (key details / `kid`) | `SUPABASE_JWT_KID` (server-only; may be unset for a legacy JWT secret) |
 
 **JWT signing keys check (Gate G1):** OPDFlow mints custom HS256 JWTs signed with `SUPABASE_JWT_SECRET`. New Supabase projects (created after May 2025) default to an asymmetric ES256 signing key; the public JWKS endpoint (`/auth/v1/.well-known/jwks.json`) does not reveal whether a symmetric key exists. In the dashboard:
 
 1. Open **Project Settings → JWT Signing Keys** and look for the legacy JWT secret or a shared-secret (HS256) key.
-2. If a legacy HS256 secret is shown, copy it into `.env` as `SUPABASE_JWT_SECRET` (never share it in chat or commit it).
-3. If the project only has an asymmetric key, create a **shared secret (HS256)** signing key from the JWT Signing Keys page and use its secret for `SUPABASE_JWT_SECRET`; ensure that key is accepted by the project before running G1 (Supabase's key states/rotation rules apply).
+2. If a legacy HS256 secret is shown, copy it into `.env` as `SUPABASE_JWT_SECRET` and leave `SUPABASE_JWT_KID` unset.
+3. If the project only has an asymmetric key, import a **shared secret (HS256)** signing key whose secret you generated locally (Supabase-generated shared secrets cannot be retrieved after creation): set `SUPABASE_JWT_SECRET` to the printable secret, derive the `oct` JWK `k` as base64url(UTF-8 secret), and set `SUPABASE_JWT_KID` to the key's UUID `kid`. Rotate to that key and allow the rotation throttle to clear before running G1.
 4. Run `npm run verify:realtime`. If G1 still fails with no valid HS256 key available, **stop and report** — do not invent a workaround; the documented fallback in `docs/REALTIME.md` section 11 requires owner approval.
 
 From **Connect** (or Database settings):
@@ -53,6 +54,7 @@ VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<...>
 SUPABASE_SECRET_KEY=sb_secret_<...>
 SUPABASE_JWT_SECRET=<legacy-jwt-secret-or-shared-secret-hs256-key>
+SUPABASE_JWT_KID=<key-id-of-active-shared-secret-hs256-key; omit-for-legacy-secret>
 DATABASE_URL=postgresql://postgres.<project-ref>:<db-password>@aws-1-<region>.pooler.supabase.com:6543/postgres?pgbouncer=true&connection_limit=1&sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt
 DIRECT_URL=postgresql://postgres.<project-ref>:<db-password>@aws-1-<region>.pooler.supabase.com:5432/postgres?sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt
 ```
@@ -94,10 +96,10 @@ Supabase projects on the free tier can pause after a period of inactivity, which
 |---|---|---|
 | Prisma cannot connect on `6543` | Missing `pgbouncer=true` or wrong username/region | Re-copy pooler string; ensure `connection_limit=1` |
 | Migrations fail through pooler | Using transaction pooler for `migrate deploy` | Use `DIRECT_URL` on `5432` or session pooler |
-| Realtime connection closes immediately | JWT not accepted / missing valid HS256 secret / missing `role: authenticated` | Confirm `SUPABASE_JWT_SECRET` is a valid legacy/shared-secret HS256 key (not the JWKS URL) and G1 token claims match `docs/REALTIME.md` |
+| Realtime connection closes immediately | JWT not accepted / missing valid HS256 secret or `kid` / missing `role: authenticated` | Confirm `SUPABASE_JWT_SECRET` is a valid legacy/shared-secret HS256 key (not the JWKS URL or the key ID), `SUPABASE_JWT_KID` matches the active signing key when it is an imported shared-secret key, and G1 token claims match `docs/REALTIME.md` |
 | `must be owner of table messages` during migration | Migration contains `ALTER TABLE realtime.messages ...` | Hosted Supabase owns the table and already enables RLS; remove the `ALTER TABLE` and keep policy DDL only |
 | `self-signed certificate in certificate chain` / `unable to verify the first certificate` | Pooler uses Supabase private CA chain | Use `sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt` with the committed root cert; do not disable TLS verification |
-| `/auth/v1/.well-known/jwks.json` returns only an ES256 key | New project defaulted to asymmetric signing keys | Retrieve legacy secret if present or create a shared-secret HS256 signing key in JWT Signing Keys for `SUPABASE_JWT_SECRET`; verify with G1 |
+| `/auth/v1/.well-known/jwks.json` returns only an ES256 key | New project defaulted to asymmetric signing keys | Import a shared-secret HS256 signing key with a locally generated secret, set `SUPABASE_JWT_SECRET` and `SUPABASE_JWT_KID`, rotate to it, and verify with G1 (see section 2) |
 | Channel subscribes but receives nothing | RLS policy/topic mismatch or table not in publication | Check policies, `app.can_access_topic`, publication membership |
 | Permission denied reading a table from API | `withTenant` role/claims or grants wrong | Run G2 check; confirm `SET LOCAL ROLE authenticated` and local claims |
 | `psql`/direct connection times out but pooler works | IPv6/direct network restriction | Use session pooler URI for `DIRECT_URL` |

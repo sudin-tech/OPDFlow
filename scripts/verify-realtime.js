@@ -286,7 +286,10 @@ function waitForSubscription(channel, timeoutMs) {
     const timer = setTimeout(() => finish(false), timeoutMs);
     channel.subscribe((status) => {
       if (status === 'SUBSCRIBED') finish(true);
-      if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) finish(false);
+      // supabase-js can emit a provisional CHANNEL_ERROR before its async
+      // accessToken callback is applied and the channel re-joins. Wait for
+      // either SUBSCRIBED or CLOSED/timeout instead of failing on that blip.
+      if (status === 'CLOSED') finish(false);
     });
   });
 }
@@ -336,6 +339,7 @@ async function verifyG1() {
   const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const secretKey = process.env.SUPABASE_SECRET_KEY;
   const jwtSecret = process.env.SUPABASE_JWT_SECRET;
+  const jwtKid = process.env.SUPABASE_JWT_KID?.trim() || undefined;
 
   const configured =
     supabaseUrl &&
@@ -365,7 +369,7 @@ async function verifyG1() {
     const token = (
       await signRealtimeToken(
         { userId, appRole: 'CLINIC_ADMIN', clinicId },
-        { secret: jwtSecret, ttlSeconds: 300 },
+        { secret: jwtSecret, kid: jwtKid, ttlSeconds: 300 },
       )
     ).token;
 
@@ -448,6 +452,7 @@ async function verifyG1() {
       'Minted HS256 token subscribed to allowed private channel, received server Broadcast, and unauthorized subscribe/client broadcast were denied.',
       [
         'Allowed private channel: SUBSCRIBED',
+        `Protected header: alg HS256${jwtKid ? `, kid ${jwtKid}` : ', no kid (legacy secret path)'}`,
         'Server Broadcast via REST: delivered with matching nonce',
         'Unauthorized clinic topic: denied',
         'Client Broadcast attempt: not delivered',

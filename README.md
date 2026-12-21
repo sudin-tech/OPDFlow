@@ -4,7 +4,7 @@
 
 OPDFlow is a multi-clinic outpatient department (OPD) management and digital health records platform designed for Nepal. It handles patient flow from appointment and check-in through priority queueing, doctor allocation, consultation records, documents, lab coordination, and real-data operational analytics.
 
-> Current status: **Phase 1 full-stack foundation implemented** — local lint, unit/integration/E2E tests, and build pass; realtime gate G3 passes on local PostgreSQL 17 + test shim, while hosted gates G1/G2/G4 remain Blocked on Supabase/Vercel credentials. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Current status: **Phase 1 full-stack foundation implemented** — local lint, unit/integration/E2E tests, and build pass; hosted realtime gates G1 and G2 pass on Supabase, G3 passes on local PostgreSQL 17 + test shim, while G4 remains Blocked pending a Vercel preview deployment. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Academic and product context
 

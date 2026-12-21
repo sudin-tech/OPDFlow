@@ -125,6 +125,13 @@ describe('GET /api/realtime/token', () => {
     expect(response.body.clinicId).toBe(fixtures.clinicA.id);
     expect(response.body.role).toBe('RECEPTIONIST');
 
+    const [encodedHeader] = response.body.token.split('.');
+    expect(JSON.parse(Buffer.from(encodedHeader, 'base64url').toString('utf8'))).toEqual({
+      alg: 'HS256',
+      typ: 'JWT',
+      kid: 'test-only-jwt-kid',
+    });
+
     const claims = await decodeToken(response.body);
     expect(Object.keys(claims).sort()).toEqual(
       ['app_role', 'aud', 'clinic_id', 'exp', 'iat', 'jti', 'role', 'sub'].sort(),

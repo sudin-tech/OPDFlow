@@ -16,6 +16,7 @@ process.env.BETTER_AUTH_SECRET ||=
   'test-only-better-auth-secret-0123456789abcdef0123456789abcdef';
 process.env.SUPABASE_JWT_SECRET ||=
   'test-only-realtime-jwt-secret-0123456789abcdef0123456789abcdef';
+process.env.SUPABASE_JWT_KID = 'test-only-jwt-kid';
 process.env.SUPABASE_SECRET_KEY ||= 'test-only-supabase-secret-key';
 process.env.REALTIME_TOKEN_TTL_SECONDS = '300';
 process.env.STORAGE_DRIVER = 'local';

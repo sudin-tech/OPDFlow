@@ -7,11 +7,13 @@ All notable changes to OPDFlow are recorded here. The project follows phase-base
 ### Changed
 - Hosted Supabase compatibility: removed the `ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY` statement from pre-release migration `20261220090100_security_baseline` (hosted Supabase owns `realtime.messages` with `supabase_realtime_admin`, already enables RLS, and allows `postgres` only policy statements through `supautils`); local shim already enables RLS on its stand-in table.
 - Added `certs/supabase-root-2021.crt` (pinned Supabase Root 2021 CA) and `vercel.json` `includeFiles: "certs/**"` so hosted pooler connections can use `sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt`.
-- Documented hosted Supabase session-pooler usage, migration ownership constraints, CA pinning, and current G1–G4 status.
+- Added optional `SUPABASE_JWT_KID` (validated env variable) and `kid` protected-header support in `signRealtimeToken` and the `verify:realtime` script so tokens signed with an imported shared-secret HS256 signing key select the active Supabase key; `GET /api/realtime/token` includes the `kid`. Legacy JWT secrets continue without `kid`.
+- Documented hosted Supabase session-pooler usage, migration ownership constraints, CA pinning, HS256 signing-key import/rotation (`kid`), and current G1–G4 status.
 
 ### Verification
-- Hosted Supabase: migrations applied; G2 Passed; G3 Passed; G1 Failed (no valid HS256 signing secret; project JWKS exposes ES256 only); G4 Blocked (no Vercel preview URL).
-- `npm run lint`, `npm run test` (124 tests), `npm run build`, `npm run test:e2e` (2 smoke tests) pass after the correction.
+- Hosted Supabase: migrations applied; G1 Passed (imported shared-secret HS256 key, `kid` header, allowed subscribe + server Broadcast + denials), G2 Passed, G3 Passed; G4 Blocked (no Vercel preview URL).
+- `npm run verify:realtime` (hosted): 3 Passed, 1 Blocked, 0 Failed.
+- `npm run lint`, `npm run test` (127 tests), `npm run build`, `npm run test:e2e` (2 smoke tests) pass after the `kid` support change (2026-12-21).
 
 ### Planned
 - Phase 2 onward per `docs/ROADMAP.md`.

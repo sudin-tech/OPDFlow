@@ -91,6 +91,17 @@ describe('server environment config', () => {
     expect(env.DATABASE_URL).toContain('pooler.supabase.com:6543');
   });
 
+  it('parses optional realtime JWT kid and treats blank as unset', () => {
+    expect(
+      parseServerEnv({ ...validProductionEnv, SUPABASE_JWT_KID: ' 7a7c96f0-e0ad-483c-b609-4d1b41bd7826 ' })
+        .SUPABASE_JWT_KID,
+    ).toBe('7a7c96f0-e0ad-483c-b609-4d1b41bd7826');
+    expect(parseServerEnv({ ...validProductionEnv, SUPABASE_JWT_KID: '' }).SUPABASE_JWT_KID).toBeUndefined();
+    expect(() =>
+      parseServerEnv({ ...validProductionEnv, SUPABASE_JWT_KID: 'x'.repeat(129) }),
+    ).toThrow(/SUPABASE_JWT_KID/);
+  });
+
   it('validates URL schemes, TTL bounds, upload limits and R2 requirements', () => {
     expect(() => parseServerEnv({ DATABASE_URL: 'mysql://localhost/db' })).toThrow(/DATABASE_URL/);
     expect(() => parseServerEnv({ REALTIME_TOKEN_TTL_SECONDS: '10' })).toThrow(/Invalid server environment/);

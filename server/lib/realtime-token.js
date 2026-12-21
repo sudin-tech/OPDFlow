@@ -19,12 +19,13 @@ export function isUuid(value) {
  * @param {string|null} context.clinicId UUID in clinic context, null for platform context
  * @param {string|null} [context.doctorId] Doctor profile UUID, only for DOCTOR membership
  * @param {string} secret SUPABASE_JWT_SECRET
+ * @param {string|null} [kid] Key ID of the active Supabase signing key (JWT protected header)
  * @param {number} [ttlSeconds] 5-minute TTL by default (max 300)
  * @param {number} [nowSeconds] Test hook for deterministic time
  */
 export async function signRealtimeToken(
   { userId, appRole, clinicId = null, doctorId = null },
-  { secret, ttlSeconds = 300, nowSeconds = Math.floor(Date.now() / 1000), jti = crypto.randomUUID() },
+  { secret, kid = null, ttlSeconds = 300, nowSeconds = Math.floor(Date.now() / 1000), jti = crypto.randomUUID() },
 ) {
   if (!isUuid(userId)) {
     throw new Error('Realtime token subject must be a UUID');
@@ -53,6 +54,11 @@ export async function signRealtimeToken(
   if (!secret || secret.length < 32) {
     throw new Error('Realtime JWT secret is not configured');
   }
+  if (kid !== null && kid !== undefined) {
+    if (typeof kid !== 'string' || kid.length === 0 || kid.length > 128 || /\s/.test(kid)) {
+      throw new Error('Realtime JWT kid is invalid');
+    }
+  }
   if (!Number.isInteger(ttlSeconds) || ttlSeconds < 1 || ttlSeconds > 300) {
     throw new Error('Realtime token TTL must be between 1 and 300 seconds');
   }
@@ -67,8 +73,10 @@ export async function signRealtimeToken(
 
   const issuedAt = nowSeconds;
   const expiresAt = issuedAt + ttlSeconds;
+  const protectedHeader = { alg: 'HS256', typ: 'JWT' };
+  if (kid) protectedHeader.kid = kid;
   const token = await new SignJWT(claims)
-    .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
+    .setProtectedHeader(protectedHeader)
     .setSubject(userId)
     .setIssuedAt(issuedAt)
     .setExpirationTime(expiresAt)
