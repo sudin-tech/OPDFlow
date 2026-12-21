@@ -249,9 +249,10 @@ Not a PHI-bearing table. Platform aggregates are computed on demand with SQL `CO
 
 - Enable RLS on every public table. Revoke all default privileges from `anon`, `authenticated`; grant only what the policies below require.
 - Tenant tables (clinics and everything with `clinic_id`): policies use `auth.jwt()` claims (`clinic_id`, `app_role`, `sub`) and the same role rules as the API. Clinic-scoped data is only visible when `clinic_id = (auth.jwt() ->> 'clinic_id')::uuid` and the role is permitted. `SUPER_ADMIN` tokens have `clinic_id = null` and cannot read clinic tables; platform queries use the service path and select aggregates only.
-- Realtime publication tables: `SELECT` granted to `authenticated` only for `appointments`, `queue_entries`, `doctor_availability` with the policies in `docs/REALTIME.md` section 3.3.
+- Realtime publication tables: `SELECT` granted to `authenticated` for `appointments`, `queue_entries`, `doctor_availability` with the policies in `docs/REALTIME.md` section 3.3. Writes to these tables through `authenticated` require the transaction-local `app.api_transaction` flag (`app.is_api_transaction()`) set only by `withTenant()`.
+- Tenant tables used by the API receive DML grants for `authenticated` because `withTenant()` runs as that role, but restrictive `*_api_transaction_guard` policies reject reads and writes unless `app.is_api_transaction()` is true. A browser JWT alone cannot read or write them through PostgREST.
 - `realtime.messages`: policies via `app.can_access_topic(realtime.topic())`; presence-only insert; no client broadcast insert.
-- Auth tables (`auth_*`), `realtime_events`, and service-only tables: no privileges for `anon`/`authenticated`.
+- Auth tables (`auth_*`), `user_preferences`, `notifications`, `document_share_accesses`, and service-only tables: no privileges for `anon`/`authenticated`. `realtime_events` receives `INSERT` only and `queue_events` receives `SELECT, INSERT`; both remain behind the API transaction guard.
 - The API service connection is not a superuser; tenant transactions run `SET LOCAL ROLE authenticated` with claims. Platform/auth operations use a dedicated service path whose queries must be reviewed and audited. (If G2 fails, follow the documented fallback in `docs/REALTIME.md`; never remove RLS from the Realtime path.)
 
 ## 9. Indexing, integrity, and retention principles

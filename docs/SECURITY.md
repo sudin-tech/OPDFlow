@@ -78,7 +78,7 @@ Notes:
 
 - **Active clinic:** `user_preferences.active_clinic_id`, validated against an active membership on each request. `POST /api/me/active-clinic` rejects non-memberships and suspended clinics.
 - **Query scoping:** every clinic-scoped Prisma query includes `clinicId: ctx.clinicId`. Composite foreign keys and RLS back this up. Never load by ID alone and filter in JavaScript.
-- **`withTenant`:** tenant transactions run `SET LOCAL ROLE authenticated` and set local JWT claims built from `ctx`; see `docs/DATABASE_MIGRATIONS.md`. RLS policies repeat the role and clinic rules. Gate G2 must pass; if it fails, fallback is service-layer guards + Realtime-path RLS only, approved and recorded, never silent.
+- **`withTenant`:** tenant transactions run `SET LOCAL ROLE authenticated`, set transaction-local `app.api_transaction = 'true'`, and set local JWT claims built from `ctx`; see `docs/DATABASE_MIGRATIONS.md`. RLS policies repeat the role and clinic rules, and restrictive `*_api_transaction_guard` policies require `app.is_api_transaction()` so a browser JWT cannot use PostgREST directly. Gate G2 must pass; if it fails, fallback is service-layer guards + Realtime-path RLS only, approved and recorded, never silent.
 - **Service-role paths:** limited to auth bookkeeping (Better Auth tables), platform aggregate queries (which must not select patient rows), session/context resolution, and server Realtime publishing. Each such query is reviewed. The Prisma service client used for these paths is never exposed to tenant route handlers without explicit function boundaries.
 - **Caches:** TanStack Query keys include `clinicId`; all clinic caches are cleared on clinic switch and logout. Server responses for authenticated data are `no-store`. No shared CDN cache of authenticated responses.
 - **Cross-tenant errors:** do not reveal existence of another clinic's resources; return 404 or generic forbidden consistent with the endpoint. Tests attempt cross-clinic access by ID for every resource.
@@ -89,7 +89,7 @@ Full design in `docs/REALTIME.md`. Security-critical points:
 
 - Server-only HS256 secret; claims are built from server-side session/membership; token TTL 5 minutes; `sub` is a UUID.
 - RLS on `realtime.messages`: select via `app.can_access_topic(realtime.topic())`; only presence inserts allowed; client broadcast inserts denied.
-- Grants: revoke all from `anon`/`authenticated` on public tables; grant `SELECT` only on the three publication tables; RLS policies restrict rows by `clinic_id` and role.
+- Grants: revoke all from `anon`/`authenticated` on public tables. Tenant tables receive the DML grants `withTenant()` needs as `authenticated`, but restrictive `*_api_transaction_guard` policies require the transaction-local `app.api_transaction` flag (`app.is_api_transaction()`). `SELECT` on `appointments`, `queue_entries`, and `doctor_availability` remains readable for PostgREST/Realtime RLS evaluation with the caller's JWT; writes to them require the flag. RLS policies restrict rows by `clinic_id` and role.
 - No PHI/PII in envelopes; allowlisted builders, snapshot tests, forbidden-key tests.
 - Server publish uses the secret key only after commit; publish failure does not alter business result; drain is `SUPER_ADMIN` only, rate limited and audited.
 - Client subscriptions are torn down on unmount, route change, clinic switch, and logout; max three channels; old-clinic events ignored.

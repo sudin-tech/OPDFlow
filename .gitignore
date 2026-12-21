@@ -21,12 +21,14 @@ blob-report/
 .tmp/
 tmp/
 outbox/
+.dev-db/
 .dev-storage/
 uploads/
 
 # Prisma generated client
 src/generated/
 prisma/generated/
+server/generated/
 
 # Editor and OS
 .DS_Store

@@ -1,0 +1,44 @@
+import express from 'express';
+import { Router } from 'express';
+import { toNodeHandler } from 'better-auth/node';
+import { getEnv } from './config/env.js';
+import { auth } from './lib/auth.js';
+import { requestIdMiddleware } from './middleware/request-id.js';
+import { securityHeaders } from './middleware/security-headers.js';
+import { corsMiddleware } from './middleware/cors.js';
+import { originGuard } from './middleware/origin-guard.js';
+import { requestLogger } from './middleware/request-logger.js';
+import { notFoundHandler, errorHandler } from './middleware/error-handler.js';
+import { healthRouter } from './modules/health/health.routes.js';
+import { meRouter } from './modules/me/me.routes.js';
+import { realtimeRouter } from './modules/realtime/realtime.routes.js';
+
+export function createApp() {
+  const env = getEnv();
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use(requestIdMiddleware);
+  app.use(securityHeaders(env));
+  app.use(corsMiddleware(env));
+  app.use(requestLogger);
+
+  // Origin/referer checks apply to every unsafe API request, including Better
+  // Auth routes (which also run their own CSRF protections). Better Auth
+  // consumes its own raw request stream, so it is mounted before express.json.
+  app.use('/api', originGuard(env));
+  app.all('/api/auth/{*splat}', toNodeHandler(auth));
+
+  app.use(express.json({ limit: '1mb', strict: true }));
+
+  const apiRouter = Router();
+  apiRouter.use(healthRouter);
+  apiRouter.use(meRouter);
+  apiRouter.use(realtimeRouter);
+  app.use('/api', apiRouter);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  return app;
+}

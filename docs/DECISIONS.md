@@ -32,7 +32,7 @@ Decisions here are binding until superseded by a newer entry with the owner's ap
 
 ## ADR-005 — Realtime RLS, grants, and topic authorization
 
-- **Decision:** All channels private. Revoke all privileges on `public` from `anon`/`authenticated` and default privileges. Grant `SELECT` only on the three publication tables. Enable RLS everywhere; policies use `auth.jwt()` claims for `clinic_id`/`app_role`/`sub`. RLS on `realtime.messages` uses `app.can_access_topic(realtime.topic())`; client INSERT allowed only for presence; no client broadcast. Channel set: `clinic:{id}:{queue|appointments|clinical|lab|doctor:{doctorId}|presence|display}`, `user:{id}`, `platform:clinics`.
+- **Decision:** All channels private. Revoke all privileges on `public` from `anon`/`authenticated` and default privileges. Grant `SELECT` on the three publication tables and only the tenant-table DML the API needs as `authenticated`. Enable RLS everywhere; policies use `auth.jwt()` claims for `clinic_id`/`app_role`/`sub`; restrictive `app.is_api_transaction()` guard policies require the transaction-local flag set by `withTenant()` for API-only tenant tables and all publication-table writes (ADR-022). RLS on `realtime.messages` uses `app.can_access_topic(realtime.topic())`; client INSERT allowed only for presence; no client broadcast. Channel set: `clinic:{id}:{queue|appointments|clinical|lab|doctor:{doctorId}|presence|display}`, `user:{id}`, `platform:clinics`.
 - **Rationale:** Defense in depth independent of Express checks; prevents eavesdropping across clinics and roles; limits blast radius of client bugs.
 - **Rejected:** Public channels with sanitized payloads (rejected for privacy/metadata leakage), client broadcasts, wildcard authorization.
 - **Status:** Accepted (Phase 0); SQL implemented in Phase 1.
@@ -134,3 +134,22 @@ Decisions here are binding until superseded by a newer entry with the owner's ap
 - **Decision:** Document obligations from Nepal's Constitution, Privacy Act 2075 (2018), Electronic Transactions Act 2063 (2008), and sector public-health rules in `docs/COMPLIANCE.md`; never claim compliance or certification; mark legal review tasks before real patient use; keep synthetic demo data clearly labelled.
 - **Rationale:** Honest representation, privacy-by-design, and avoiding fabricated legal assurance. Not legal advice.
 - **Status:** Accepted (Phase 0).
+
+## ADR-022 — API transaction guard for RLS (`app.api_transaction`)
+
+- **Decision:** Tenant tables carry the DML grants `withTenant()` needs for role `authenticated`, because PostgREST/Realtime RLS evaluation and API tenant transactions share that role. Migration `20261220090200_api_transaction_guard` adds restrictive RLS policies requiring `app.is_api_transaction()` (`current_setting('app.api_transaction', true) = 'true'`) for all commands on API-only tenant tables, and for `INSERT`/`UPDATE`/`DELETE` on `appointments`, `queue_entries`, and `doctor_availability`. `withTenant()` sets that flag transaction-locally before any query. Publication-table `SELECT` remains available for Realtime change hints. `app.claim_text()` is `SECURITY DEFINER` with `SET search_path = ''`.
+- **Rationale:** A browser holding a Realtime JWT executes as `authenticated` with `request.jwt.claims`; without the guard it could read or write other tenant tables (and writes on publication tables) through PostgREST. The transaction-local flag separates API transactions from direct PostgREST calls without weakening RLS on the Realtime path or relying on grants alone.
+- **Rejected:** `SELECT`-only grants on publication tables (API transactions could not read/write tenant data as `authenticated`; RLS would be bypassed by a service-role connection instead), relying only on service-layer checks, session-level flags on the pooler.
+- **Status:** Accepted (Phase 1); verified under G3 locally. Must be re-probed against hosted Supabase under G2.
+
+## ADR-023 — Phase 1 implementation choices
+
+- **Decision:** Prisma 7.10.1 with `prisma-client-js` generated to `server/generated/prisma` (gitignored, regenerated via `npm run db:generate`) and `@prisma/adapter-pg` in `server/lib/prisma.js` (pool `max: 1` in production, `max: 5` otherwise). Local development/test PostgreSQL 17 cluster runs on `127.0.0.1:55432` with databases `opdflow_dev`/`opdflow_test`; `scripts/setup-local-db.js` applies the test-only Supabase shim before migrations. Better Auth is mounted at `/api/auth/{*splat}` before `express.json()`; the origin guard runs before Better Auth and exempts only its routes from the JSON content-type check. `GET /api/realtime/token` accepts `?context=platform` only for `SUPER_ADMIN`, enforces 30 tokens/min/user, and returns `Cache-Control: no-store`. Realtime token signing/verification uses `jose` (`SignJWT`/`jwtVerify`) with an explicit `HS256` algorithm allowlist, rejecting `none`/algorithm confusion, wrong audience, and future `iat`; `node:crypto` only supplies random `jti` values.
+- **Rationale:** Keeps runtime compatible with Supavisor transaction pooling, keeps generated code out of git, allows a fresh clone to boot and test against local PostgreSQL, and avoids extra dependencies for JWT signing where Node crypto suffices.
+- **Status:** Accepted (Phase 1).
+
+## ADR-024 — Local verification harness and tooling quirks
+
+- **Decision:** Use plain local PostgreSQL 17 + `scripts/local-supabase-shim.sql` for G3 while Docker is unavailable (`docs/REALTIME.md` §11). Vite dev/preview servers bind `127.0.0.1` so Playwright health checks and `APP_ORIGIN` localhost match. `tests/setup.js` sets test-only env and the test database URL (`TEST_DATABASE_URL`, documented in `.env.test.example`). Vitest runs files serially (`fileParallelism: false`) because database tests share a test database.
+- **Rationale:** Unblocks local verification without hosted services; avoids IPv6/IPv4 localhost mismatch on Windows; avoids Vitest 4 pool-option deprecation.
+- **Status:** Accepted (Phase 1).

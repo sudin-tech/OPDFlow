@@ -56,8 +56,13 @@ Check existing helpers available in Supabase before creating extensions; `btree_
 ```sql
 REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon, authenticated;
+-- PostgREST/Realtime RLS evaluation on the limited publication
 GRANT SELECT ON appointments, queue_entries, doctor_availability TO authenticated;
+-- API tenant transactions also run as `authenticated`; grant the DML the API needs
+GRANT SELECT, INSERT, UPDATE, DELETE ON <tenant tables> TO authenticated;
 ```
+
+The broad tenant-table DML grants are inert outside the API. Migration `20261220090200_api_transaction_guard` adds restrictive `*_api_transaction_guard` policies requiring `app.is_api_transaction()` (`current_setting('app.api_transaction', true) = 'true'`) for every command on API-only tenant tables and for `INSERT`/`UPDATE`/`DELETE` on the three publication tables. Only `withTenant()` sets `app.api_transaction = 'true'` transaction-locally, so a browser holding a Realtime JWT cannot read or write tenant rows through PostgREST, while publication `SELECT` remains available for Realtime change hints. `app.claim_text()` is `SECURITY DEFINER` with `SET search_path = ''` so claim reads work regardless of `auth` schema grants.
 
 Review function and sequence grants explicitly. Do not grant `CREATE` on `public` to application roles. Verify that Supabase's own roles (for example `supabase_realtime_admin`) retain what they need; test the migration on the hosted project before assuming.
 
@@ -101,27 +106,34 @@ Guard with existence checks or test once on a clean database. Never add other ta
 The API sets local claims per tenant transaction:
 
 ```sql
-SELECT set_config('role', 'authenticated', true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('app.api_transaction', 'true', true);
 SELECT set_config('request.jwt.claims', $1, true);
+SELECT set_config('request.jwt.claim.sub', $2, true);
+SELECT set_config('request.jwt.claim.role', 'authenticated', true);
 ```
 
-`set_config(..., true)` is transaction-local (`SET LOCAL` semantics), important on the transaction pooler. In Prisma, use tagged SQL inside an interactive transaction; do not use session-level `SET ROLE` or session variables. The helper should also set `request.jwt.claim.sub`, `request.jwt.claim.role` compatibility settings if functions rely on them; `auth.jwt()` reads `request.jwt.claims`. Validate the exact Supabase `auth.jwt()` behavior in a migration test.
+`set_config(..., true)` is transaction-local (`SET LOCAL` semantics), important on the transaction pooler. In Prisma, use tagged SQL inside an interactive transaction; do not use session-level `SET ROLE` or session variables. The helper also sets `request.jwt.claim.sub`/`request.jwt.claim.role` compatibility settings; `auth.jwt()` reads `request.jwt.claims`. Validate the exact Supabase `auth.jwt()` behavior in a migration test.
 
 ## 5. `withTenant()` service helper
 
-Planned shape (Phase 1/3):
+Implemented in `server/lib/with-tenant.js`:
 
 ```js
 export async function withTenant(ctx, fn) {
+  const claims = buildTenantClaims(ctx); // validates UUIDs and roles
   return prisma.$transaction(async (tx) => {
-    await tx.$executeRawUnsafe(`SET LOCAL ROLE authenticated`);
+    await tx.$executeRawUnsafe('SET LOCAL ROLE authenticated');
+    await tx.$executeRaw`SELECT set_config('app.api_transaction', 'true', true)`;
     await tx.$executeRaw`SELECT set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`;
+    await tx.$executeRaw`SELECT set_config('request.jwt.claim.sub', ${claims.sub}, true)`;
+    await tx.$executeRaw`SELECT set_config('request.jwt.claim.role', ${claims.role}, true)`;
     return fn(tx);
   });
 }
 ```
 
-`claims` is built only from the server-verified context (`sub`, `clinic_id`, `app_role`, optional `doctor_id`, `role: 'authenticated'`, `aud: 'authenticated'`). Never accept claims from client input. `SET LOCAL ROLE` is transaction-scoped and resets when the transaction ends, preventing role leakage into the next pooled request. The transaction returns after commit; realtime publish happens after the `withTenant` promise resolves, using event rows selected inside the transaction.
+`claims` is built only from the server-verified context (`sub`, `clinic_id`, `app_role`, optional `doctor_id`, `role: 'authenticated'`, `aud: 'authenticated'`). Never accept claims from client input. `SET LOCAL ROLE` and the `set_config(..., true)` settings are transaction-scoped and reset when the transaction ends, preventing role or flag leakage into the next pooled request. The transaction returns after commit; realtime publish happens after the `withTenant` promise resolves, using event rows selected inside the transaction.
 
 **Gate G2:** verify this pattern against Supavisor transaction pooling before depending on it. If it fails, stop and report; the documented fallback is service-layer guards with RLS kept on the realtime path only, with explicit approval and status tracking.
 

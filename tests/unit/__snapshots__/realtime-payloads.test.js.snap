@@ -1,0 +1,471 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`realtime payload snapshot > matches the committed envelope snapshot for every event type 1`] = `
+[
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "priority": "NORMAL",
+        "status": "WAITING",
+        "tokenNumber": 12,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_entry",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.entry.created",
+      "v": 1,
+    },
+    "type": "queue.entry.created",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "priority": "HIGH",
+        "status": "CALLED",
+        "tokenNumber": 12,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_entry",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.entry.updated",
+      "v": 1,
+    },
+    "type": "queue.entry.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "status": "CALLED",
+        "tokenNumber": 12,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_entry",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.entry.called",
+      "v": 1,
+    },
+    "type": "queue.entry.called",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "reentryOfId": "60000000-0000-4000-8000-000000000001",
+        "status": "SKIPPED",
+        "tokenNumber": 12,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_entry",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.entry.skipped",
+      "v": 1,
+    },
+    "type": "queue.entry.skipped",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "reentryOfId": "60000000-0000-4000-8000-000000000001",
+        "status": "WAITING",
+        "tokenNumber": 13,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_entry",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.entry.reentered",
+      "v": 1,
+    },
+    "type": "queue.entry.reentered",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "status": "COMPLETED",
+        "tokenNumber": 12,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_entry",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.entry.completed",
+      "v": 1,
+    },
+    "type": "queue.entry.completed",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "method": "AUTO",
+        "queueEntryId": "60000000-0000-4000-8000-000000000001",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "queue_allocation",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "queue.allocation.updated",
+      "v": 1,
+    },
+    "type": "queue.allocation.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "scheduledEnd": "2026-12-20T09:15:00.000Z",
+        "scheduledStart": "2026-12-20T09:00:00.000Z",
+        "status": "SCHEDULED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "appointment",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "appointment.created",
+      "v": 1,
+    },
+    "type": "appointment.created",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "scheduledEnd": "2026-12-20T09:45:00.000Z",
+        "scheduledStart": "2026-12-20T09:30:00.000Z",
+        "status": "CONFIRMED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "appointment",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "appointment.updated",
+      "v": 1,
+    },
+    "type": "appointment.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "scheduledEnd": "2026-12-20T09:45:00.000Z",
+        "scheduledStart": "2026-12-20T09:30:00.000Z",
+        "status": "CANCELLED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "appointment",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "appointment.cancelled",
+      "v": 1,
+    },
+    "type": "appointment.cancelled",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "queueEntryId": "60000000-0000-4000-8000-000000000001",
+        "status": "CHECKED_IN",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "appointment",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "appointment.checked_in",
+      "v": 1,
+    },
+    "type": "appointment.checked_in",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "appointmentId": "50000000-0000-4000-8000-000000000001",
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "queueEntryId": "60000000-0000-4000-8000-000000000001",
+        "status": "IN_PROGRESS",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "consultation",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "consultation.started",
+      "v": 1,
+    },
+    "type": "consultation.started",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "appointmentId": "50000000-0000-4000-8000-000000000001",
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "queueEntryId": "60000000-0000-4000-8000-000000000001",
+        "status": "IN_PROGRESS",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "consultation",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "consultation.updated",
+      "v": 1,
+    },
+    "type": "consultation.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "appointmentId": "50000000-0000-4000-8000-000000000001",
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "queueEntryId": "60000000-0000-4000-8000-000000000001",
+        "status": "COMPLETED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "consultation",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "consultation.completed",
+      "v": 1,
+    },
+    "type": "consultation.completed",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "priority": "NORMAL",
+        "status": "ORDERED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "lab_order",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "lab.order.created",
+      "v": 1,
+    },
+    "type": "lab.order.created",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "priority": "STAT",
+        "status": "RESULT_READY",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "lab_order",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "lab.order.updated",
+      "v": 1,
+    },
+    "type": "lab.order.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "inConsultationCount": 1,
+        "waitingCount": 4,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "doctor_queue",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "doctor.queue.changed",
+      "v": 1,
+    },
+    "type": "doctor.queue.changed",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "currentRoom": "Room 1",
+        "currentToken": 12,
+        "upcomingTokens": [
+          13,
+          14,
+          15,
+        ],
+        "updatedAt": "2026-12-20T05:42:11.123Z",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "display_state",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "display.state.changed",
+      "v": 1,
+    },
+    "type": "display.state.changed",
+  },
+  {
+    "envelope": {
+      "clinicId": null,
+      "data": {
+        "entityId": "70000000-0000-4000-8000-000000000001",
+        "entityType": "membership",
+        "kind": "INVITATION_ACCEPTED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "notification",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "notification.created",
+      "v": 1,
+    },
+    "type": "notification.created",
+  },
+  {
+    "envelope": {
+      "clinicId": null,
+      "data": {
+        "clinicId": "20000000-0000-4000-8000-000000000001",
+        "status": "ACTIVE",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "membership",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "membership.changed",
+      "v": 1,
+    },
+    "type": "membership.changed",
+  },
+  {
+    "envelope": {
+      "clinicId": null,
+      "data": {
+        "onboardingStep": "PROFILE",
+        "status": "ONBOARDING",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "clinic",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "clinic.created",
+      "v": 1,
+    },
+    "type": "clinic.created",
+  },
+  {
+    "envelope": {
+      "clinicId": null,
+      "data": {
+        "onboardingStep": "COMPLETE",
+        "status": "SUSPENDED",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "clinic",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "clinic.status_changed",
+      "v": 1,
+    },
+    "type": "clinic.status_changed",
+  },
+  {
+    "envelope": {
+      "clinicId": null,
+      "data": {
+        "onboardingStep": "COMPLETE",
+        "status": "ACTIVE",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "clinic",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "clinic.onboarding_updated",
+      "v": 1,
+    },
+    "type": "clinic.onboarding_updated",
+  },
+]
+`;

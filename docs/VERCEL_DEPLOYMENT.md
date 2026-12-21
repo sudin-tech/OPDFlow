@@ -6,7 +6,7 @@
 - **One API function:** `api/[...path].js` exports the Express app assembled in `server/app.js`. Vercel's filesystem routing sends `/api/*` to that function; no second function or long-running server is deployed.
 - **No cron/worker:** OPDFlow does not use Vercel Cron or background workers. Realtime publish happens after commit in the API function; recovery uses the admin drain endpoint.
 
-Planned `vercel.json` (finalized in Phase 1 after G4 verification):
+Current `vercel.json` (hosted function execution still pending G4 verification):
 
 ```json
 {
@@ -14,15 +14,19 @@ Planned `vercel.json` (finalized in Phase 1 after G4 verification):
   "outputDirectory": "dist",
   "framework": "vite",
   "functions": {
-    "api/[...path].js": { "maxDuration": 10 }
+    "api/[...path].js": {
+      "runtime": "nodejs24.x",
+      "memory": 1024,
+      "maxDuration": 30
+    }
   },
   "rewrites": [
-    { "source": "/((?!api/|assets/|favicon.ico|robots.txt).*)", "destination": "/index.html" }
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
 ```
 
-`maxDuration` and build command are adjusted to the verified Vercel plan/runtime in Phase 1. Do not raise limits blindly; the publisher budget is bounded.
+Vercel serves existing static files and functions in `/api` before applying rewrites, so `/api/*` reaches the function and other paths fall back to `index.html`. `maxDuration`, memory, and the Node runtime should be re-checked against the verified Vercel plan/runtime when G4 is run; do not raise limits blindly because the publisher budget is bounded.
 
 ## 2. Project setup
 

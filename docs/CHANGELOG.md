@@ -5,7 +5,29 @@ All notable changes to OPDFlow are recorded here. The project follows phase-base
 ## [Unreleased]
 
 ### Planned
-- Phase 1 foundation: toolchain, Express/Vercel API function skeleton, Prisma schema and migrations, RLS, Better Auth, realtime token endpoint, local test harness, gates G1–G4.
+- Phase 2 onward per `docs/ROADMAP.md`.
+
+## [0.2.0-phase1] — 2026-12-21
+
+### Added
+- Full-stack foundation: Vite + React (JSX) + Tailwind CSS v4 token entry (`src/styles/app.css` from `DESIGN.md`), React Router, TanStack Query, ESLint flat config, Vitest, Playwright config; foundation health page and 404 page with loading/error/degraded/success states.
+- Express API (`server/app.js`), local Node entry (`server/index.js`), single Vercel function (`api/[...path].js`), `vercel.json` rewrite.
+- Server config/validation: Zod env parsing (`server/config/env.js`) with fail-fast production checks and placeholder-secret rejection; origin guard; CORS allowlist; request IDs/logging; typed `AppError` and central error handler; `GET /api/health`.
+- Prisma schema covering clinics, memberships, invitations, staff/doctor profiles, availability, patients, appointments, queue entries/events/counters, consultations, prescriptions, lab orders, documents/shares, audit logs, realtime events, and Better Auth models.
+- Three migrations: `20261220090000_init`; `20261220090100_security_baseline` (grants, RLS, `app.can_access_topic`, limited publication, exclusion constraint); `20261220090200_api_transaction_guard` (restrictive `app.api_transaction` guard, `SECURITY DEFINER` `app.claim_text`).
+- Better Auth 1.7 with Prisma adapter, Argon2id via `hash-wasm`, email + password, sign-up disabled, database sessions, HttpOnly/SameSite=Lax cookies, UUID IDs, in-memory rate limits; `GET /api/me` with active-clinic resolution; `GET /api/realtime/token` minting 5-minute HS256 JWTs with rate limiting.
+- `withTenant()` tenant transaction helper (`SET LOCAL ROLE authenticated`, transaction-local API flag and claims), non-PHI realtime envelope builders/catalogue and event validation.
+- Labelled synthetic demo seed (`prisma/seed.js`) with production/non-local guards and `scripts/db-reset.js` local-only reset.
+- Test suite: 12 files / 124 tests (unit, Supertest integration, database migrations/RLS/grants/constraints) and 2 Playwright E2E smoke tests; test DB env in `tests/setup.js`.
+- `scripts/verify-realtime.js` (`npm run verify:realtime`) reporting G1–G4; local PG17 + `scripts/local-supabase-shim.sql` G3 harness.
+
+### Changed
+- Documented that tenant tables carry DML grants for `authenticated` guarded by restrictive `app.is_api_transaction()` RLS policies, rather than `SELECT`-only grants on the three publication tables (`docs/REALTIME.md`, `docs/DATABASE.md`, `docs/DATABASE_MIGRATIONS.md`, `docs/SECURITY.md`, `docs/TESTING.md`).
+- Vite dev/preview host pinned to `127.0.0.1`; removed deprecated `test.poolOptions` for Vitest 4.
+
+### Verification
+- `npm run lint`, `npm run test`, `npm run build`, `npm run test:e2e` pass (2026-12-21).
+- `npm run verify:realtime`: G3 Passed on local PostgreSQL 17.5 + shim; G1, G2, G4 Blocked on hosted Supabase/Vercel credentials (G4 local static checks passed).
 
 ## [0.1.0-phase0] — 2026-12-20
 

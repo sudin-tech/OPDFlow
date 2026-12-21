@@ -26,17 +26,17 @@ From `AGENTS.md` (defined in Phase 1):
 | `npm run verify:realtime` | Print gate status G1–G4 with evidence summary |
 | `npm run check` | lint + test + build |
 
-Test database env uses a separate local database (for example `opfd_test` on local PostgreSQL 17) and never the hosted production project. `.env.test` is gitignored; `.env.test.example` documents names.
+Test database env uses a separate local database (default `opdflow_test` on `127.0.0.1:55432`, overridable via `TEST_DATABASE_URL`) and never the hosted production project. `.env.test` is gitignored; `.env.test.example` documents names. `tests/setup.js` points `DATABASE_URL`/`DIRECT_URL` at the test database.
 
 ## 3. Database test harness (Gate G3)
 
 - **Option A (preferred when Docker runs):** Supabase CLI local stack (`supabase start`) providing Postgres, `auth.jwt()`, Realtime schema, and local Realtime for some tests.
-- **Option B:** Local PostgreSQL 17 (present in discovery on port 5432) initialized with a test-only bootstrap SQL shim:
-  - roles `anon`, `authenticated`, `service_role` (NOSUPERUSER/NOBYPASSRLS except service as needed),
-  - `auth` schema with `auth.jwt()` returning `coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb`,
-  - minimal `realtime` schema for policy tests (messages table or function-level tests),
-  - test database per run, migrations applied with `DIRECT_URL` pointed at local test DB.
-- Document which harness was used per run. Hosted Supabase is still required to verify Realtime delivery/E2E (Gate G1).
+- **Option B (currently used, Gate G3 Passed):** Local PostgreSQL 17 cluster on `127.0.0.1:55432` initialized with the test-only bootstrap shim `scripts/local-supabase-shim.sql`:
+  - roles `anon`, `authenticated`, `service_role`,
+  - `auth` schema with `auth.jwt()` reading the transaction-local `request.jwt.claims`,
+  - minimal `realtime` schema (`realtime.messages` stub and `realtime.topic()`) for policy tests,
+  - `scripts/setup-local-db.js [database]` creates the database, applies the shim, then runs `prisma migrate deploy` via `DIRECT_URL`.
+- Document which harness was used per run. Hosted Supabase is still required to verify Realtime delivery/E2E (Gate G1). Docker daemon was not running during Phase 1, so Option B was used (`npm run db:local:setup`, `npm run db:local:setup:test`).
 
 ## 4. Required test coverage by area
 
@@ -59,7 +59,7 @@ Test database env uses a separate local database (for example `opfd_test` on loc
 
 ### Database and RLS (Phase 1+)
 - `prisma migrate deploy` on empty database succeeds; re-running creates no drift; required extensions/tables exist.
-- Grants: `anon`/`authenticated` have no table privileges except `SELECT` on the three publication tables; auth tables/realtime_events inaccessible.
+- Grants and API guard: `anon`/`authenticated` have no table privileges except intentional grants; tenant-table grants are inert without the `app.api_transaction` flag enforced by restrictive `*_api_transaction_guard` policies; `app.is_api_transaction()` is false outside `withTenant`; the three publication tables remain `SELECT`-readable for Realtime RLS evaluation while writes require the flag; `app.can_access_topic` rejects malformed/absent claims; auth tables, `user_preferences`, `notifications`, `document_share_accesses`, and service-only tables are inaccessible to `anon`/`authenticated`.
 - Policies: authenticated role with clinic A claims sees only clinic A rows; different role denied per matrix; forged/absent claims see nothing; cross-clinic update/insert denied; `app.can_access_topic` table tests for allowed/denied/malformed inputs; `realtime.messages` insert denied except presence; client broadcast denied.
 - `withTenant`: inside transaction role is `authenticated` and claims set; after commit/rollback a fresh pooled connection is not contaminated.
 - Exclusion constraint rejects overlapping active appointments for the same doctor; allows adjacent slots, other doctors, cancelled status.
@@ -118,7 +118,10 @@ Tests must not be skipped, loosened, or deleted to get green. When a failure is 
 | 2026-12-20 | 0 | Documentation consistency review | Passed | Docs set authored; no app code to lint/test/build yet |
 | 2026-12-20 | 0 | Design skills installed | Passed | Hallmark 2.0.0 (commit 04977e15f3dfd6ee4b74c887dac3eb52665d6c92), Unmistakable 1.2.1 (commit c65eddbd81bc7611fcc1fbe555d81769d9fd69bb), agent-design-skill 2.1.2 npm tarball; verified SKILL.md present |
 | 2026-12-20 | 0 | awesome-design-md vendored | Passed | 12 brand folders + LICENSE from commit f263c872e7ca1d41581cfee762df0017ce9018cc (~0.36 MB) |
-| 2026-12-20 | 1 | Lint / unit / integration / build / E2E | Not run | Phase 1 pending |
-| 2026-12-20 | 1 | G1–G4 verification | Blocked | Requires app foundation, `.env` with hosted Supabase credentials, and/or Docker; see `docs/IMPLEMENTATION_STATUS.md` |
+| 2026-12-21 | 1 | `npm run lint` | Passed | ESLint clean across app, server, scripts, tests, config |
+| 2026-12-21 | 1 | `npm run test` | Passed | 12 files, 124 tests (unit + Supertest integration + migrations/RLS/constraints against local PG17 + test shim). Fixed one malformed test expression (`env.test.js` wrapped `.STORAGE_DRIVER` in an arrow function) and removed deprecated `test.poolOptions`. |
+| 2026-12-21 | 1 | `npm run build` | Passed | Vite 8 production build (dist ~570 kB JS / 17 kB CSS; chunk-size advisory only). Client bundle contains no server secrets. |
+| 2026-12-21 | 1 | `npm run test:e2e` | Passed | 2 Playwright Chromium smoke tests (health + foundation/404); pinned Vite `host: 127.0.0.1` to match Playwright; installed matching Chromium build. |
+| 2026-12-21 | 1 | `npm run verify:realtime` | Passed (G3) / Blocked (G1, G2, G4) | G3 Passed on local PostgreSQL 17.5 + test shim (3 migrations, RLS, publication, topic authorization, transaction guard). G1/G2/G4 Blocked: no hosted Supabase/Vercel credentials; G4 local static single-function checks passed. Docker daemon not running. |
 
 Add a row or section for every phase gate run, including what was blocked and why.

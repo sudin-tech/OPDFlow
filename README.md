@@ -4,7 +4,7 @@
 
 OPDFlow is a multi-clinic outpatient department (OPD) management and digital health records platform designed for Nepal. It handles patient flow from appointment and check-in through priority queueing, doctor allocation, consultation records, documents, lab coordination, and real-data operational analytics.
 
-> Current status: **Phase 0 complete** — architecture and planning documented, repository initialized. The application is not yet implemented. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Current status: **Phase 1 full-stack foundation implemented** — local lint, unit/integration/E2E tests, and build pass; realtime gate G3 passes on local PostgreSQL 17 + test shim, while hosted gates G1/G2/G4 remain Blocked on Supabase/Vercel credentials. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Academic and product context
 
@@ -34,17 +34,18 @@ No TypeScript, no Socket.IO, no Redis, no second realtime provider, and no perma
 ## Quick start
 
 ```bash
-# 1. Install dependencies (once Phase 1 lands)
+# 1. Install dependencies
 npm install
 
 # 2. Create local environment file
 cp .env.example .env
 
-# 3. Generate the Prisma client and apply migrations
+# 3. Generate the Prisma client
 npm run db:generate
-npm run db:migrate
 
-# 4. Seed the demo clinic (labelled demo data only)
+# 4. Local database (PostgreSQL 17 on 127.0.0.1:55432)
+#    Creates opdflow_dev, applies the local Supabase shim, then migrations
+npm run db:local:setup
 npm run db:seed
 
 # 5. Run the app and API together
@@ -54,9 +55,11 @@ npm run dev
 npm run lint
 npm run test
 npm run build
+npm run test:e2e          # requires matching Playwright Chromium
+npm run verify:realtime   # G1–G4; failures (not Blocked) exit nonzero
 ```
 
-The exact scripts and environment variables are established in Phase 1. Cloud project setup is in [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) and [`docs/STORAGE.md`](docs/STORAGE.md).
+Commands, test database setup, and environment names are documented in [`docs/TESTING.md`](docs/TESTING.md) and [`.env.test.example`](.env.test.example). Cloud project setup is in [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) and [`docs/STORAGE.md`](docs/STORAGE.md). Demo seed accounts use synthetic data and local-only passwords; the seed refuses production targets.
 
 ## Documentation
 
