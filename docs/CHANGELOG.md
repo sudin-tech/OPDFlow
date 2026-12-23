@@ -5,6 +5,17 @@ All notable changes to OPDFlow are recorded here. The project follows phase-base
 ## [Unreleased]
 
 ### Added
+- Phase 3 authentication and active clinic context:
+  - Server helpers for opaque tokens/hashing, development JSON outbox, password-reset email links, append-only audit writes, and `409`/`410` errors.
+  - Better Auth password reset request/confirm with generic responses, 30-minute single-use links written to the dev outbox, audit IDs only, and session revocation on reset.
+  - `GET /api/invitations/:token` sanitized invitation preview (rate limited 60/min/IP) and hardened `POST /api/invitations/accept` (token state errors, clinic status guards, atomic new-account creation, signed-in matching-email join without password, `SIGN_IN_REQUIRED`/`EMAIL_MISMATCH`, single-use claim).
+  - `POST /api/me/active-clinic` server-verified active clinic persistence returning the resolved `/api/me` context.
+  - Capability-based RBAC matrix (`server/lib/rbac.js`) and `requireClinicContext`/`requirePermission`/`requirePlatformAdmin` middleware (`server/middleware/authorize.js`) with clinic/platform separation.
+  - Auth UI: shared `AuthShell`; `/accept-invitation` preview and new-account/existing-join/sign-out mismatch flows; `/forgot-password` generic success + dev outbox note; `/reset-password` token/validation/retry states; expanded `/login` with forgot link, `next` safe redirect, expired/reset/invited banners, and `Retry-After` wait messages.
+  - Client session expiry: `apiFetch` `retryAfterSeconds` + `opdflow:unauthorized` event, focus refetch for `/api/me`, and `RequireSession` redirect to `/login?next=...&expired=1` for expired active sessions while keeping the fresh-visit "Sign in to continue" state.
+  - Real clinic switcher dropdown for multi-clinic users with role/status, disabled reasons for unavailable clinics, pending/error states, cached query updates, and mobile sheet close; overview limited-access notice for suspended clinics/inactive memberships.
+  - `src/lib/supabase.js` lazy Realtime client factory with `accessToken` callback fetching `GET /api/realtime/token` and Supabase Auth disabled.
+  - Tests: unit `tokens`, `rbac`, `navigation`, `supabase`; integration `invitations`, `me-active-clinic`, `rbac`, extended `auth` reset tests; Playwright `tests/e2e/auth.spec.js` with dedicated local `opdflow_e2e` database, fixtures, outbox, and isolated ports.
 - Phase 2 design system: Tailwind v4 `@theme` tokens from `DESIGN.md` (light/public and display palettes, Inter + DM Sans type scale, radii, overlay shadow), self-hosted Fontsource Inter (400/500/600/700) and DM Sans (600/700) latin + latin-ext, base focus-visible, selection, scrollbar, reduced-motion, and `overflow-x: clip` styles.
 - Reusable Radix/shadcn-style UI primitives in `src/components/ui/`: Button, Input, Textarea, Label, Field, Select, Card, Badge, Dialog, Sheet, DropdownMenu, Tabs, Toast, Tooltip, Table, Pagination, Skeleton, Spinner, EmptyState, ErrorState, Avatar, PageHeader, FlowRail (accessible ordered list with status and diagram variants in light/display tones), TokenBadge/TokenNumber, and BrandMark.
 - Public landing page (`/`) per `DESIGN.md` §8.1 with real copy, Flow Rail diagram, how-the-day-runs steps, capability list, honest academic-project note, and working sign-in CTA; custom 404 page; favicon and apple-touch-icon.
@@ -15,13 +26,15 @@ All notable changes to OPDFlow are recorded here. The project follows phase-base
 - New tests: `tests/integration/public-display.test.js` (5), `tests/unit/clinic-time.test.js` (3), `tests/unit/format.test.js` (3); rewritten `tests/e2e/smoke.spec.js` (5 Playwright smoke tests covering landing, sign-in validation, shell redirect, display 404, app 404).
 
 ### Changed
-- Lazy-loaded client routes for `/login`, `/app`, and `/display/:clinicSlug`; font CSS limited to latin/latin-ext subsets; Toast and Tooltip providers now wrap only the authenticated app shell to keep public routes lighter.
+- Phase 3: sign-out now uses the shared `auth-api.js` client and clears the session-active marker; `AppLayout` guards the cleared `/api/me` cache during sign-out; Playwright config runs against a dedicated local database and isolated ports instead of the developer `.env` targets.
+- Lazy-loaded client routes for `/login`, `/accept-invitation`, `/forgot-password`, `/reset-password`, `/app`, and `/display/:clinicSlug`; font CSS limited to latin/latin-ext subsets; Toast and Tooltip providers now wrap only the authenticated app shell to keep public routes lighter.
 - Hosted Supabase compatibility: removed the `ALTER TABLE realtime.messages ENABLE ROW LEVEL SECURITY` statement from pre-release migration `20261220090100_security_baseline` (hosted Supabase owns `realtime.messages` with `supabase_realtime_admin`, already enables RLS, and allows `postgres` only policy statements through `supautils`); local shim already enables RLS on its stand-in table.
 - Added `certs/supabase-root-2021.crt` (pinned Supabase Root 2021 CA) and `vercel.json` `includeFiles: "certs/**"` so hosted pooler connections can use `sslmode=verify-full&sslrootcert=certs/supabase-root-2021.crt`.
 - Added optional `SUPABASE_JWT_KID` (validated env variable) and `kid` protected-header support in `signRealtimeToken` and the `verify:realtime` script so tokens signed with an imported shared-secret HS256 signing key select the active Supabase key; `GET /api/realtime/token` includes the `kid`. Legacy JWT secrets continue without `kid`.
 - Documented hosted Supabase session-pooler usage, migration ownership constraints, CA pinning, HS256 signing-key import/rotation (`kid`), Phase 2 decisions (ADR-027/ADR-028), and current G1–G4 status.
 
 ### Verification
+- Phase 3 (2026-12-23): `npm run lint` (0 errors, 2 advisory warnings), `npm run test` (22 files / 185 tests), `npm run build`, and `npm run test:e2e` (13 Playwright Chromium tests) pass. Manual viewport review at 1440x900 and 390x844 passed with no horizontal overflow or page errors; advisory scanners clean with documented waivers (ADR-029).
 - Hosted Supabase: migrations applied; G1 Passed (imported shared-secret HS256 key, `kid` header, allowed subscribe + server Broadcast + denials), G2 Passed, G3 Passed; G4 Blocked (no Vercel preview URL).
 - `npm run verify:realtime` (hosted): 3 Passed, 1 Blocked, 0 Failed.
 - `npm run lint` (0 errors, 6 advisory react-refresh warnings), `npm run test` (15 files / 138 tests), `npm run build` (591.55 kB / 180.67 kB gzip shared chunk; lazy routes), `npm run test:e2e` (5 Playwright smoke tests) pass (2026-12-21).

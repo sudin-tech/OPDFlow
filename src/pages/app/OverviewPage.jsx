@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ExternalLink, MonitorPlay } from 'lucide-react';
+import { AlertTriangle, ExternalLink, MonitorPlay } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
@@ -44,10 +44,31 @@ export function OverviewPage() {
   }
 
   const clinicDate = formatClinicDate(now, timeZone);
+  const unavailableReason =
+    activeClinic.membershipStatus !== 'ACTIVE'
+      ? 'Your membership at this clinic is not active. Ask a clinic administrator or switch to another clinic from the clinic switcher.'
+      : activeClinic.status === 'SUSPENDED'
+        ? 'This clinic is suspended. Contact the platform administrator. You can switch to another active clinic from the clinic switcher, if you have access to one.'
+        : activeClinic.status !== 'ACTIVE'
+          ? 'This clinic is still onboarding and cannot be used for patient work yet.'
+          : null;
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Overview" context={`${activeClinic.displayName}, ${clinicDate}`} />
+
+      {unavailableReason ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-warning bg-warning-tint px-4 py-3 text-body-sm text-text"
+        >
+          <AlertTriangle aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning-strong" strokeWidth={1.75} />
+          <div>
+            <p className="font-semibold text-text">Clinic access is limited</p>
+            <p className="mt-0.5 text-text">{unavailableReason}</p>
+          </div>
+        </div>
+      ) : null}
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">

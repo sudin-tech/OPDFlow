@@ -1,13 +1,46 @@
-import { Link } from 'react-router';
+import { useEffect } from 'react';
+import { Link, Navigate, useLocation } from 'react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button.jsx';
 import { BrandMark } from '../../components/ui/BrandMark.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
-import { useMe } from './use-me.js';
+import { ME_QUERY_KEY, useMe } from './use-me.js';
+import { SESSION_ACTIVE_KEY } from './navigation.js';
+
+function isSessionActive() {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage.getItem(SESSION_ACTIVE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markSessionActive() {
+  try {
+    if (typeof window !== 'undefined') window.sessionStorage.setItem(SESSION_ACTIVE_KEY, '1');
+  } catch {
+    // Storage can be unavailable in privacy modes; guards still work.
+  }
+}
 
 /** Gate the app shell behind a real session. Unauthenticated users get a clear path to sign in. */
 export function RequireSession({ children }) {
   const me = useMe();
+  const location = useLocation();
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (me.isSuccess) markSessionActive();
+  }, [me.isSuccess]);
+
+  useEffect(() => {
+    function handleUnauthorized() {
+      queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
+    }
+    window.addEventListener('opdflow:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('opdflow:unauthorized', handleUnauthorized);
+  }, [queryClient]);
 
   if (me.isPending) {
     return (
@@ -23,6 +56,11 @@ export function RequireSession({ children }) {
 
   if (me.isError) {
     if (me.error.status === 401) {
+      if (isSessionActive()) {
+        const next = `${location.pathname}${location.search}`;
+        return <Navigate to={`/login?next=${encodeURIComponent(next)}&expired=1`} replace />;
+      }
+
       return (
         <main id="main-content" className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
           <div className="w-full max-w-[400px] rounded-xl border border-border bg-surface p-6 text-center sm:p-7">

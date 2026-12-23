@@ -19,7 +19,8 @@ import { TooltipProvider } from '../../components/ui/Tooltip.jsx';
 import { ClinicSwitcher } from '../../components/app/ClinicSwitcher.jsx';
 import { RequireSession } from '../../features/auth/RequireSession.jsx';
 import { useMe } from '../../features/auth/use-me.js';
-import { signOut } from '../../features/auth/sign-in.js';
+import { signOut } from '../../features/auth/auth-api.js';
+import { SESSION_ACTIVE_KEY } from '../../features/auth/navigation.js';
 import { cn } from '../../lib/cn.js';
 import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
 import { useClock } from '../../lib/use-clock.js';
@@ -65,7 +66,7 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
         >
           <BrandMark />
         </Link>
-        <ClinicSwitcher activeClinic={activeClinic} memberships={data.memberships} />
+        <ClinicSwitcher activeClinic={activeClinic} memberships={data.memberships} onSwitched={onNavigate} />
       </div>
 
       <nav aria-label="Clinic" className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
@@ -122,7 +123,7 @@ function AppLayoutInner() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const activeClinic = data.activeClinic;
+  const activeClinic = data?.activeClinic || null;
   const timeZone = activeClinic?.timezone || 'Asia/Kathmandu';
   const pageTitle = location.pathname === '/app' ? 'Overview' : 'Clinic';
 
@@ -131,6 +132,11 @@ function AppLayoutInner() {
   const signOutMutation = useMutation({
     mutationFn: signOut,
     onSuccess: () => {
+      try {
+        window.sessionStorage.removeItem(SESSION_ACTIVE_KEY);
+      } catch {
+        // Storage can be unavailable in privacy modes; sign-out still clears the cookie.
+      }
       queryClient.clear();
       navigate('/login', { replace: true });
     },
@@ -148,6 +154,10 @@ function AppLayoutInner() {
     setMobileOpen(false);
     signOutMutation.mutate();
   };
+
+  // Sign-out clears the cached /api/me query; the session guard unmounts this
+  // shell on the next render, so skip one frame rather than reading undefined.
+  if (!data) return null;
 
   return (
     <div className="min-h-dvh bg-bg">

@@ -1,3 +1,5 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import request from 'supertest';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../server/app.js';
@@ -78,6 +80,10 @@ async function buildFixtures() {
 
   const noMembership = await createUser({ email: 'nomembership@test.opdflow.local' });
 
+  const resetUser = await createUser({ email: 'reset@test.opdflow.local', name: 'Reset User' });
+  await addMembership({ userId: resetUser.id, clinicId: clinicA.id, role: 'NURSE', isPrimary: true });
+  await setActiveClinic(resetUser.id, clinicA.id);
+
   return {
     clinicA,
     clinicB,
@@ -92,12 +98,62 @@ async function buildFixtures() {
     superAdmin,
     superAdminWithClinic,
     noMembership,
+    resetUser,
   };
 }
 
 function sessionCookieFrom(response) {
   const cookies = response.headers['set-cookie'] || [];
   return cookies.find((cookie) => cookie.startsWith('opdflow.session_token='));
+}
+
+const OUTBOX_DIR = path.resolve(process.cwd(), '.tmp/outbox-test');
+
+async function clearOutbox() {
+  await fs.rm(OUTBOX_DIR, { recursive: true, force: true });
+}
+
+async function outboxMessages() {
+  let files;
+  try {
+    files = (await fs.readdir(OUTBOX_DIR)).filter((name) => name.endsWith('.json')).sort();
+  } catch {
+    return [];
+  }
+  const messages = [];
+  for (const file of files) {
+    messages.push(JSON.parse(await fs.readFile(path.join(OUTBOX_DIR, file), 'utf8')));
+  }
+  return messages;
+}
+
+async function waitForOutboxMessages(predicate, timeoutMs = 2000) {
+  const deadline = Date.now() + timeoutMs;
+  let messages = await outboxMessages();
+  while (!predicate(messages) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    messages = await outboxMessages();
+  }
+  return messages;
+}
+
+function resetTokenFromLink(link) {
+  const url = new URL(link);
+  expect(url.origin).toBe(APP_ORIGIN);
+  expect(url.pathname).toBe('/reset-password');
+  return url.searchParams.get('token');
+}
+
+function requestPasswordReset(email, origin = APP_ORIGIN) {
+  const builder = request(app).post('/api/auth/request-password-reset');
+  if (origin) builder.set('Origin', origin);
+  return builder.send({ email });
+}
+
+function resetPassword({ token, newPassword, origin = APP_ORIGIN }) {
+  const builder = request(app).post('/api/auth/reset-password');
+  if (origin) builder.set('Origin', origin);
+  return builder.send({ token, newPassword });
 }
 
 describe('Better Auth integration', () => {
@@ -282,5 +338,123 @@ describe('Better Auth integration', () => {
     expect(me.body.memberships).toEqual([]);
     expect(me.body.activeClinic).toBeNull();
     expect(me.body.user.id).toBe(fixtures.noMembership.id);
+  });
+
+  it('blocks password reset requests from untrusted or missing origins', async () => {
+    for (const origin of ['https://evil.example', null]) {
+      const response = await requestPasswordReset('reset@test.opdflow.local', origin);
+      expect(response.status).toBe(403);
+      expect(response.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
+    }
+  });
+
+  it('returns the same generic response for unknown emails with no outbox mail or audit row', async () => {
+    await clearOutbox();
+    const before = await prisma.auditLog.count({ where: { action: 'password_reset.requested' } });
+    const response = await requestPasswordReset('unknown-reset@test.opdflow.local');
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({
+      status: true,
+      message: 'If this email exists in our system, check your email for the reset link',
+    });
+    expect(await outboxMessages()).toEqual([]);
+    expect(await prisma.auditLog.count({ where: { action: 'password_reset.requested' } })).toBe(before);
+  });
+
+  it('writes a reset link to the outbox, resets the password, revokes sessions, and is single-use', async () => {
+    await clearOutbox();
+    const agent = await signInAgent(app, 'reset@test.opdflow.local', PASSWORD);
+    expect((await agent.get('/api/me')).status).toBe(200);
+
+    const requested = await requestPasswordReset('reset@test.opdflow.local');
+    expect(requested.status).toBe(200);
+    expect(requested.body).toEqual({
+      status: true,
+      message: 'If this email exists in our system, check your email for the reset link',
+    });
+
+    const messages = await waitForOutboxMessages(
+      (items) => items.some((message) => message.kind === 'password_reset'),
+    );
+    expect(messages).toHaveLength(1);
+    const [message] = messages;
+    expect(message).toMatchObject({
+      kind: 'password_reset',
+      to: 'reset@test.opdflow.local',
+      subject: 'Reset your OPDFlow password',
+    });
+    expect(message.text).toContain(message.link);
+    const token = resetTokenFromLink(message.link);
+    expect(token).toMatch(/^[A-Za-z0-9_-]{16,}$/);
+
+    const verification = await prisma.verification.findFirst({
+      where: { identifier: `reset-password:${token}` },
+    });
+    expect(verification).not.toBeNull();
+    expect(verification.value).toBe(fixtures.resetUser.id);
+    const remainingMs = verification.expiresAt.getTime() - Date.now();
+    expect(remainingMs).toBeGreaterThan(29 * 60 * 1000);
+    expect(remainingMs).toBeLessThanOrEqual(30 * 60 * 1000 + 5000);
+
+    const requestedAudit = await prisma.auditLog.findFirst({
+      where: { action: 'password_reset.requested', actorUserId: fixtures.resetUser.id },
+    });
+    expect(requestedAudit).not.toBeNull();
+    expect(JSON.stringify(requestedAudit)).not.toContain(token);
+
+    const newPassword = 'BrandNewPassword!2026';
+    const reset = await resetPassword({ token, newPassword });
+    expect(reset.status).toBe(200);
+    expect(reset.body).toEqual({ status: true });
+
+    const completedAudit = await prisma.auditLog.findFirst({
+      where: { action: 'password_reset.completed', actorUserId: fixtures.resetUser.id },
+    });
+    expect(completedAudit).not.toBeNull();
+    expect(JSON.stringify(completedAudit)).not.toContain(newPassword);
+    expect(JSON.stringify(completedAudit)).not.toContain(token);
+
+    // Sessions issued before the reset are revoked and the old password no longer works.
+    expect((await agent.get('/api/me')).status).toBe(401);
+    const oldSignIn = await request(app)
+      .post('/api/auth/sign-in/email')
+      .set('Origin', APP_ORIGIN)
+      .send({ email: 'reset@test.opdflow.local', password: PASSWORD });
+    expect(oldSignIn.status).toBe(401);
+
+    const newAgent = await signInAgent(app, 'reset@test.opdflow.local', newPassword);
+    const me = await newAgent.get('/api/me');
+    expect(me.status).toBe(200);
+    expect(me.body.user.email).toBe('reset@test.opdflow.local');
+
+    // The token is consumed on success and cannot be replayed.
+    const replay = await resetPassword({ token, newPassword: 'AnotherPassword!2026' });
+    expect(replay.status).toBe(400);
+    expect(await prisma.verification.findFirst({ where: { identifier: `reset-password:${token}` } })).toBeNull();
+  });
+
+  it('rejects invalid, expired, and too-short password reset attempts', async () => {
+    const invalid = await resetPassword({
+      token: 'not-a-real-reset-token-0123456789',
+      newPassword: 'ValidPassword!2026',
+    });
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.code).toBe('INVALID_TOKEN');
+
+    const expiredToken = 'expired-reset-token-0123456789';
+    await prisma.verification.create({
+      data: {
+        identifier: `reset-password:${expiredToken}`,
+        value: fixtures.resetUser.id,
+        expiresAt: new Date(Date.now() - 60_000),
+      },
+    });
+    const expired = await resetPassword({ token: expiredToken, newPassword: 'ValidPassword!2026' });
+    expect(expired.status).toBe(400);
+    expect(expired.body.code).toBe('INVALID_TOKEN');
+
+    const short = await resetPassword({ token: expiredToken, newPassword: 'short' });
+    expect(short.status).toBe(400);
+    expect(short.body.code).toBe('PASSWORD_TOO_SHORT');
   });
 });

@@ -1,12 +1,26 @@
 export class ApiError extends Error {
-  constructor(status, code, message, requestId, details) {
+  constructor(status, code, message, requestId, details, retryAfterSeconds) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.requestId = requestId;
     this.details = details;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
+}
+
+function parseRetryAfter(response) {
+  const raw = response.headers.get('retry-after');
+  if (!raw) return undefined;
+  const seconds = Number.parseInt(raw, 10);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+}
+
+function notifyUnauthorized(path) {
+  if (typeof window === 'undefined' || typeof window.dispatchEvent !== 'function') return;
+  if (path === '/api/me' || path.startsWith('/api/auth/')) return;
+  window.dispatchEvent(new CustomEvent('opdflow:unauthorized'));
 }
 
 /**
@@ -42,12 +56,14 @@ export async function apiFetch(path, options = {}) {
 
   if (!response.ok) {
     const error = payload?.error || payload;
+    if (response.status === 401) notifyUnauthorized(path);
     throw new ApiError(
       response.status,
-      error?.code || 'REQUEST_FAILED',
+      error?.code || (response.status === 429 ? 'RATE_LIMITED' : 'REQUEST_FAILED'),
       error?.message || 'The request could not be completed. Try again.',
       error?.requestId || response.headers.get('x-request-id') || undefined,
       error?.details,
+      parseRetryAfter(response),
     );
   }
 

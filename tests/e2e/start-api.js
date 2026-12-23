@@ -1,0 +1,183 @@
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  E2E_DATABASE_URL,
+  E2E_DB_NAME,
+  E2E_FIXTURES_PATH,
+  E2E_OUTBOX_DIR,
+  E2E_PASSWORD,
+  assertLocalE2eDatabase,
+  buildE2eServerEnv,
+} from './e2e-env.js';
+
+// This script starts the local API for Playwright. It prepares the dedicated
+// local E2E database and deterministic fixtures before importing the server.
+assertLocalE2eDatabase();
+const env = buildE2eServerEnv();
+Object.assign(process.env, env);
+
+// Create/migrate the local E2E database (idempotent; refuses non-local hosts).
+execFileSync(process.execPath, ['scripts/setup-local-db.js', E2E_DB_NAME], {
+  stdio: 'inherit',
+  env: { ...process.env, DIRECT_URL: E2E_DATABASE_URL },
+});
+
+// Fresh outbox and fixture directory for this run.
+await fs.rm(path.resolve(process.cwd(), E2E_OUTBOX_DIR), { recursive: true, force: true });
+await fs.mkdir(path.resolve(process.cwd(), '.tmp'), { recursive: true });
+await fs.rm(path.resolve(process.cwd(), E2E_FIXTURES_PATH), { force: true });
+
+const { generateOpaqueToken } = await import('../../server/lib/tokens.js');
+const {
+  addMembership,
+  createClinic,
+  createInvitation,
+  createUser,
+  resetDatabase,
+  setActiveClinic,
+} = await import('../helpers/db.js');
+
+await resetDatabase();
+
+const clinicA = await createClinic({
+  slug: 'e2e-clinic-a',
+  name: 'E2E Clinic A',
+  displayName: 'E2E Clinic A',
+});
+const clinicB = await createClinic({
+  slug: 'e2e-clinic-b',
+  name: 'E2E Clinic B',
+  displayName: 'E2E Clinic B',
+});
+
+const admin = await createUser({
+  email: 'admin@e2e.opdflow.local',
+  name: 'E2E Admin',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: admin.id,
+  clinicId: clinicA.id,
+  role: 'CLINIC_ADMIN',
+  displayName: 'E2E Admin',
+  isPrimary: true,
+});
+await setActiveClinic(admin.id, clinicA.id);
+
+const switcher = await createUser({
+  email: 'switcher@e2e.opdflow.local',
+  name: 'E2E Switcher',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: switcher.id,
+  clinicId: clinicA.id,
+  role: 'RECEPTIONIST',
+  displayName: 'E2E Switcher',
+  isPrimary: true,
+});
+await addMembership({
+  userId: switcher.id,
+  clinicId: clinicB.id,
+  role: 'CLINIC_ADMIN',
+  displayName: 'E2E Switcher',
+});
+await setActiveClinic(switcher.id, clinicA.id);
+
+const resetUser = await createUser({
+  email: 'reset@e2e.opdflow.local',
+  name: 'Reset Nurse',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: resetUser.id,
+  clinicId: clinicA.id,
+  role: 'NURSE',
+  displayName: 'Reset Nurse',
+  isPrimary: true,
+});
+await setActiveClinic(resetUser.id, clinicA.id);
+
+const suspendedUser = await createUser({
+  email: 'suspended@e2e.opdflow.local',
+  name: 'Suspended Nurse',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: suspendedUser.id,
+  clinicId: clinicA.id,
+  role: 'NURSE',
+  displayName: 'Suspended Nurse',
+  isPrimary: true,
+  status: 'SUSPENDED',
+  suspendedAt: new Date(),
+});
+await setActiveClinic(suspendedUser.id, clinicA.id);
+
+const joiner = await createUser({
+  email: 'joiner@e2e.opdflow.local',
+  name: 'Joiner',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: joiner.id,
+  clinicId: clinicA.id,
+  role: 'NURSE',
+  displayName: 'Joiner',
+  isPrimary: true,
+});
+await setActiveClinic(joiner.id, clinicA.id);
+
+const inviteeToken = generateOpaqueToken();
+await createInvitation({
+  clinicId: clinicA.id,
+  invitedById: admin.id,
+  email: 'invitee@e2e.opdflow.local',
+  role: 'NURSE',
+  title: 'Triage nurse',
+  token: inviteeToken,
+});
+
+const joinToken = generateOpaqueToken();
+await createInvitation({
+  clinicId: clinicB.id,
+  invitedById: admin.id,
+  email: 'joiner@e2e.opdflow.local',
+  role: 'RECEPTIONIST',
+  title: 'Front desk',
+  token: joinToken,
+});
+
+const mismatchToken = generateOpaqueToken();
+await createInvitation({
+  clinicId: clinicB.id,
+  invitedById: admin.id,
+  email: 'someone-else@e2e.opdflow.local',
+  role: 'NURSE',
+  token: mismatchToken,
+});
+
+const fixtures = {
+  password: E2E_PASSWORD,
+  clinicA: { id: clinicA.id, slug: clinicA.slug, displayName: clinicA.displayName },
+  clinicB: { id: clinicB.id, slug: clinicB.slug, displayName: clinicB.displayName },
+  admin: { email: 'admin@e2e.opdflow.local', name: 'E2E Admin' },
+  switcher: { email: 'switcher@e2e.opdflow.local', name: 'E2E Switcher' },
+  resetUser: { email: 'reset@e2e.opdflow.local', name: 'Reset Nurse' },
+  suspendedUser: { email: 'suspended@e2e.opdflow.local', name: 'Suspended Nurse' },
+  joiner: { email: 'joiner@e2e.opdflow.local', name: 'Joiner', token: joinToken },
+  invitee: {
+    email: 'invitee@e2e.opdflow.local',
+    name: 'E2E Invitee',
+    password: 'InviteePass!2026',
+    token: inviteeToken,
+    role: 'NURSE',
+    title: 'Triage nurse',
+  },
+  mismatchInvite: { token: mismatchToken, email: 'someone-else@e2e.opdflow.local' },
+};
+
+await fs.writeFile(path.resolve(process.cwd(), E2E_FIXTURES_PATH), `${JSON.stringify(fixtures, null, 2)}\n`, 'utf8');
+
+await import('../../server/index.js');

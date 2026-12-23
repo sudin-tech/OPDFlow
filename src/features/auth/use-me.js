@@ -8,6 +8,9 @@ export function useMe(options = {}) {
     queryKey: ME_QUERY_KEY,
     queryFn: () => apiFetch('/api/me'),
     retry: false,
+    // Returning to the tab re-checks the session so expiry shows the sign-in
+    // notice instead of leaving stale clinic context on screen.
+    refetchOnWindowFocus: true,
     ...options,
   });
 }

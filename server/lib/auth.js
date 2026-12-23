@@ -1,6 +1,9 @@
 import { betterAuth } from 'better-auth';
 import { prismaAdapter } from 'better-auth/adapters/prisma';
 import { getEnv } from '../config/env.js';
+import { writeAuditLog } from './audit.js';
+import { sendPasswordResetEmail } from './email.js';
+import { logger } from './logger.js';
 import { getAllowedOrigins } from './origins.js';
 import { prisma } from './prisma.js';
 import { hashPassword, verifyPassword } from './password.js';
@@ -31,6 +34,40 @@ export function createAuth() {
         verify: verifyPassword,
       },
       resetPasswordTokenExpiresIn: 60 * 30,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, token }) => {
+        try {
+          await writeAuditLog({
+            actorUserId: user.id,
+            action: 'password_reset.requested',
+            entityType: 'User',
+            entityId: user.id,
+            metadata: { delivery: 'outbox' },
+          });
+          await sendPasswordResetEmail({ to: user.email, name: user.name, token });
+        } catch (error) {
+          // Do not reveal delivery failures to the requester; log without tokens.
+          logger.error(
+            { event: 'password_reset.send_failed', errorName: error?.name || 'Error' },
+            'Failed to queue password reset email',
+          );
+        }
+      },
+      onPasswordReset: async ({ user }) => {
+        try {
+          await writeAuditLog({
+            actorUserId: user.id,
+            action: 'password_reset.completed',
+            entityType: 'User',
+            entityId: user.id,
+          });
+        } catch (error) {
+          logger.error(
+            { event: 'password_reset.audit_failed', errorName: error?.name || 'Error' },
+            'Failed to write password reset audit log',
+          );
+        }
+      },
     },
     session: {
       expiresIn: 60 * 60 * 8,

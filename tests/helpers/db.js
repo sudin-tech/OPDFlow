@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { prisma } from '../../server/lib/prisma.js';
 import { hashPassword } from '../../server/lib/password.js';
+import { hashOpaqueToken } from '../../server/lib/tokens.js';
 
 export async function resetDatabase() {
   const tables = await prisma.$queryRawUnsafe(
@@ -111,6 +112,35 @@ export async function setActiveClinic(userId, clinicId) {
     where: { userId },
     update: { activeClinicId: clinicId },
     create: { userId, activeClinicId: clinicId },
+  });
+}
+
+export async function createInvitation({
+  clinicId,
+  invitedById,
+  email,
+  role,
+  title = null,
+  token,
+  expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+  acceptedAt = null,
+  acceptedById = null,
+  revokedAt = null,
+}) {
+  return prisma.clinicInvitation.create({
+    data: {
+      id: crypto.randomUUID(),
+      clinicId,
+      invitedById,
+      email,
+      role,
+      title,
+      tokenHash: hashOpaqueToken(token),
+      expiresAt,
+      acceptedAt,
+      acceptedById,
+      revokedAt,
+    },
   });
 }
 

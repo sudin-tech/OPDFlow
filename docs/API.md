@@ -41,10 +41,10 @@ Shorthand: `SA` = platform `SUPER_ADMIN`; clinic roles `CA` (CLINIC_ADMIN), `DR`
 |---|---|---|
 | 400 | `VALIDATION_ERROR`, `BAD_REQUEST` | Malformed or invalid input |
 | 401 | `UNAUTHENTICATED`, `SESSION_EXPIRED` | No valid session; client signs in |
-| 403 | `FORBIDDEN`, `CLINIC_SUSPENDED`, `MEMBERSHIP_INACTIVE`, `EMAIL_NOT_VERIFIED` | Authenticated but not allowed; explain without leaking other tenants |
+| 403 | `FORBIDDEN`, `CLINIC_CONTEXT_REQUIRED`, `CLINIC_ACCESS_DENIED`, `CLINIC_SUSPENDED`, `CLINIC_NOT_ACTIVE`, `MEMBERSHIP_INACTIVE`, `SIGN_IN_REQUIRED`, `EMAIL_MISMATCH`, `EMAIL_NOT_VERIFIED` | Authenticated but not allowed; explain without leaking other tenants |
 | 404 | `NOT_FOUND` | Missing or not visible in the caller's scope |
-| 409 | `VERSION_CONFLICT`, `ALREADY_EXISTS`, `INVALID_STATE_TRANSITION`, `SLOT_TAKEN`, `INVITATION_EXISTS` | State conflict; client refreshes and explains |
-| 410 | `INVITATION_EXPIRED`, `SHARE_EXPIRED` | Resource no longer valid (uniform share errors may use 404) |
+| 409 | `VERSION_CONFLICT`, `ALREADY_EXISTS`, `ACCOUNT_EXISTS`, `INVALID_STATE_TRANSITION`, `SLOT_TAKEN`, `INVITATION_EXISTS` | State conflict; client refreshes and explains |
+| 410 | `INVITATION_EXPIRED`, `INVITATION_REVOKED`, `INVITATION_ALREADY_ACCEPTED`, `SHARE_EXPIRED` | Resource no longer valid (uniform share errors may use 404) |
 | 413 | `PAYLOAD_TOO_LARGE` | JSON body limit exceeded; files must use upload flow |
 | 422 | `UNPROCESSABLE` | Domain rule violation where distinct from validation (for example doctor not eligible) |
 | 429 | `RATE_LIMITED` | Includes `Retry-After` |
@@ -65,7 +65,7 @@ This catalogue is the MVP contract; exact paths may be refined in phase implemen
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| * | `/api/auth/*` | Public/varies | Better Auth handler (`toNodeHandler`): sign-in, sign-out, session, password reset request/confirm, invitation acceptance where integrated. Public sign-up disabled |
+| * | `/api/auth/*` | Public/varies | Better Auth handler (`toNodeHandler`): sign-in, sign-out, session, password reset request/confirm (generic reset response; dev outbox link, 30-minute single-use token, sessions revoked on reset). Public sign-up disabled |
 | GET | `/api/me` | Any | Returns `{ user: { id, name, email, platformRole }, memberships: [...], activeClinic: { id, name, slug, role, status, ... } | null, realtime: { enabled, status } }` |
 | POST | `/api/me/active-clinic` | Any active member | Body `{ clinicId }`; verifies active membership and ACTIVE clinic; persists active clinic; returns resolved context. Switching clears nothing server-side but changes the active context used by future requests |
 | PATCH | `/api/me` | Any | Update own display name (and password via Better Auth where supported) |
@@ -114,7 +114,8 @@ Public sign-up endpoints return 404/403 or are disabled by configuration. The fi
 | GET | `/api/staff/invitations` | CA | Pending/recent invitations (never raw tokens) |
 | POST | `/api/staff/invitations/:id/resend` | CA | Rotates token, extends expiry; audit |
 | DELETE | `/api/staff/invitations/:id` | CA | Revoke pending invitation |
-| POST | `/api/invitations/accept` | Public with token | Accept invite: validates hash/expiry/status, creates or links Better Auth account (invitation-only), creates membership, sets password if new; audit + user event. Rate limited |
+| GET | `/api/invitations/:token` | Public with token | Sanitized invitation preview: clinic display name/timezone, role, title, invited email, expiry. Rate limited 60/min/IP; 404 `INVITATION_INVALID`, 410 revoked/used/expired, 403 clinic suspended/not active |
+| POST | `/api/invitations/accept` | Public with token; signed-in session for existing accounts | Body `{ token, name?, password? }`; validates hash/expiry/status, atomically creates a new user/credential account/membership/preference for new emails, or links a matching signed-in account without a password; `SIGN_IN_REQUIRED`/`EMAIL_MISMATCH` 403 for existing accounts; single-use conditional claim; audit + user event. Rate limited 15/15min/IP |
 | PATCH | `/api/staff/:membershipId` | CA | Change role/title/status (suspend/reactivate); cannot remove last active clinic admin; audit + user event + token revoke where needed |
 | DELETE | `/api/staff/:membershipId` | CA | Revoke membership (`REVOKED`), cannot target self if last admin; audit + user event |
 | GET/PUT | `/api/doctor/profile` | DR (own) / CA read | Doctor profile fields: specialty, registration number, consultation minutes, accepting queue |

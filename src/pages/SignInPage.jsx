@@ -1,6 +1,9 @@
-import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '../components/ui/Button.jsx';
 import { Field } from '../components/ui/Field.jsx';
@@ -8,13 +11,24 @@ import { Input } from '../components/ui/Input.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { BrandMark } from '../components/ui/BrandMark.jsx';
 import { ME_QUERY_KEY, useMe } from '../features/auth/use-me.js';
-import { signInWithEmail } from '../features/auth/sign-in.js';
+import { signInWithEmail } from '../features/auth/auth-api.js';
+import { SESSION_ACTIVE_KEY, safeNextPath, waitDurationText } from '../features/auth/navigation.js';
+import { AuthBanner, AuthFormError } from '../features/auth/AuthShell.jsx';
 import { useDocumentTitle } from '../lib/use-document-title.js';
+
+const signInSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, 'Enter your email address.')
+    .refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), 'Enter a valid email address.'),
+  password: z.string().min(1, 'Enter your password.'),
+});
 
 function signInErrorMessage(error) {
   if (!error) return null;
   if (error.status === 429) {
-    return 'Too many sign-in attempts. Wait a minute and try again.';
+    return `Too many sign-in attempts. Wait ${waitDurationText(error.retryAfterSeconds || 60)} and try again.`;
   }
   if (error.status === 401 || error.status === 400) {
     return 'The email or password is incorrect. Check both fields and try again.';
@@ -32,37 +46,46 @@ export function SignInPage() {
   useDocumentTitle('Sign in');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
   const me = useMe();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+
+  const nextTarget = safeNextPath(searchParams.get('next'));
+  const expired = searchParams.get('expired') === '1';
+  const resetComplete = searchParams.get('reset') === '1';
+  const invitationAccepted = searchParams.get('invited') === '1';
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(signInSchema),
+    defaultValues: { email: '', password: '' },
+  });
+
+  useEffect(() => {
+    if (expired) {
+      try {
+        window.sessionStorage.removeItem(SESSION_ACTIVE_KEY);
+      } catch {
+        // Storage can be unavailable in privacy modes; the route still works.
+      }
+    }
+  }, [expired]);
 
   if (me.isSuccess) {
-    return <Navigate to="/app" replace />;
+    return <Navigate to={nextTarget} replace />;
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    const errors = {};
-    if (!email.trim()) errors.email = 'Enter your email address.';
-    if (!password) errors.password = 'Enter your password.';
-    setFieldErrors(errors);
+  async function onSubmit(values) {
     setFormError(null);
-    if (Object.keys(errors).length > 0) {
-      document.getElementById(errors.email ? 'sign-in-email' : 'sign-in-password')?.focus();
-      return;
-    }
-
-    setSubmitting(true);
     try {
-      await signInWithEmail({ email: email.trim(), password });
+      await signInWithEmail({ email: values.email.trim(), password: values.password });
       await queryClient.invalidateQueries({ queryKey: ME_QUERY_KEY });
-      navigate('/app', { replace: true });
+      navigate(nextTarget, { replace: true });
     } catch (error) {
       setFormError({ message: signInErrorMessage(error), requestId: error?.requestId });
-      setSubmitting(false);
     }
   }
 
@@ -81,49 +104,56 @@ export function SignInPage() {
           </h1>
           <p className="mt-1 text-body-sm text-text-muted">Use the account created for you by your clinic administrator.</p>
 
-          {formError ? (
-            <div
-              role="alert"
-              aria-live="assertive"
-              className="mt-4 rounded-md border border-danger bg-danger-tint px-3 py-2 text-body-sm text-danger-strong"
-            >
-              <p>{formError.message}</p>
-              {formError.requestId ? (
-                <p className="tabular mt-1 text-label text-text-muted">Request ID: {formError.requestId}</p>
-              ) : null}
+          {expired ? (
+            <div className="mt-4">
+              <AuthBanner tone="warning">
+                Your session has ended or this tab was signed out. Sign in again to continue where you left off.
+              </AuthBanner>
+            </div>
+          ) : null}
+          {resetComplete ? (
+            <div className="mt-4">
+              <AuthBanner tone="success">Password updated. Sign in with your new password.</AuthBanner>
+            </div>
+          ) : null}
+          {invitationAccepted ? (
+            <div className="mt-4">
+              <AuthBanner tone="success">Your account is ready. Sign in to open your clinic.</AuthBanner>
             </div>
           ) : null}
 
-          <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit} noValidate>
-            <Field id="sign-in-email" label="Email address" required error={fieldErrors.email}>
+          <AuthFormError error={formError} />
+
+          <form className="mt-5 flex flex-col gap-4" onSubmit={handleSubmit(onSubmit)} noValidate>
+            <Field id="sign-in-email" label="Email address" required error={errors.email?.message}>
               {/* unmistakable-disable UNM-29: Field renders the label with htmlFor="sign-in-email" around this input. */}
               <Input
-                id="sign-in-email"
-                name="email"
                 type="email"
                 autoComplete="username"
                 placeholder="name@clinic.org.np"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                disabled={submitting}
-                aria-invalid={fieldErrors.email ? true : undefined}
+                disabled={isSubmitting}
+                {...register('email')}
               />
             </Field>
-            <Field id="sign-in-password" label="Password" required error={fieldErrors.password}>
+            <Field id="sign-in-password" label="Password" required error={errors.password?.message}>
               {/* unmistakable-disable UNM-29: Field renders the label with htmlFor="sign-in-password" around this input. */}
               <Input
-                id="sign-in-password"
-                name="password"
                 type="password"
                 autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                disabled={submitting}
-                aria-invalid={fieldErrors.password ? true : undefined}
+                disabled={isSubmitting}
+                {...register('password')}
               />
             </Field>
-            <Button type="submit" size="lg" loading={submitting} className="mt-1 w-full">
-              {submitting ? 'Signing in…' : 'Sign in'}
+            <div className="-mt-2 flex justify-end">
+              <Link
+                to="/forgot-password"
+                className="inline-flex min-h-11 items-center rounded-md text-body-sm font-medium text-brand-700 underline underline-offset-2 hover:text-brand-600"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <Button type="submit" size="lg" loading={isSubmitting} className="w-full">
+              {isSubmitting ? 'Signing in…' : 'Sign in'}
             </Button>
           </form>
 
