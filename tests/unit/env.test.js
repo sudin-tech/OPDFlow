@@ -11,11 +11,15 @@ const validProductionEnv = {
   BETTER_AUTH_URL: 'https://app.opdflow.example',
   DATABASE_URL: 'postgresql://postgres.ref:pass@aws-0-ap-south-1.pooler.supabase.com:6543/postgres?pgbouncer=true',
   DIRECT_URL: 'postgresql://postgres.ref:pass@db.ref.supabase.co:5432/postgres',
+  SUPABASE_URL: 'https://project.supabase.co',
   SUPABASE_SECRET_KEY: 'sb_secret_production_value',
   SUPABASE_JWT_SECRET: 'production-realtime-jwt-secret-0123456789abcdef0123456789',
   REALTIME_TOKEN_TTL_SECONDS: '300',
-  STORAGE_DRIVER: 'local',
-  LOCAL_STORAGE_DIR: '.dev-storage',
+  STORAGE_DRIVER: 'r2',
+  R2_ACCOUNT_ID: 'production-account',
+  R2_ACCESS_KEY_ID: 'production-access-key',
+  R2_SECRET_ACCESS_KEY: 'production-secret-access-key',
+  R2_BUCKET: 'opdflow-documents',
   EMAIL_DRIVER: 'outbox',
   OUTBOX_DIR: '.tmp/outbox',
   UPLOAD_MAX_BYTES: '10485760',
@@ -89,6 +93,20 @@ describe('server environment config', () => {
     const env = parseServerEnv(validProductionEnv);
     expect(env.NODE_ENV).toBe('production');
     expect(env.DATABASE_URL).toContain('pooler.supabase.com:6543');
+    expect(env.SUPABASE_URL).toBe('https://project.supabase.co');
+  });
+
+  it('refuses the local storage driver in production', () => {
+    expect(() =>
+      parseServerEnv({ ...validProductionEnv, STORAGE_DRIVER: 'local' }),
+    ).toThrow(/STORAGE_DRIVER=local is not allowed in production/);
+  });
+
+  it('derives the server Broadcast URL from VITE_SUPABASE_URL when SUPABASE_URL is absent', () => {
+    const withoutServerUrl = { ...validProductionEnv };
+    delete withoutServerUrl.SUPABASE_URL;
+    const env = parseServerEnv({ ...withoutServerUrl, VITE_SUPABASE_URL: 'https://project.supabase.co' });
+    expect(env.SUPABASE_URL).toBe('https://project.supabase.co');
   });
 
   it('parses optional realtime JWT kid and treats blank as unset', () => {

@@ -40,6 +40,13 @@ const {
 
 await resetDatabase();
 
+await createUser({
+  email: 'platform@e2e.opdflow.local',
+  name: 'E2E Platform Admin',
+  password: E2E_PASSWORD,
+  platformRole: 'SUPER_ADMIN',
+});
+
 const clinicA = await createClinic({
   slug: 'e2e-clinic-a',
   name: 'E2E Clinic A',
@@ -162,6 +169,7 @@ const fixtures = {
   password: E2E_PASSWORD,
   clinicA: { id: clinicA.id, slug: clinicA.slug, displayName: clinicA.displayName },
   clinicB: { id: clinicB.id, slug: clinicB.slug, displayName: clinicB.displayName },
+  platformAdmin: { email: 'platform@e2e.opdflow.local', name: 'E2E Platform Admin' },
   admin: { email: 'admin@e2e.opdflow.local', name: 'E2E Admin' },
   switcher: { email: 'switcher@e2e.opdflow.local', name: 'E2E Switcher' },
   resetUser: { email: 'reset@e2e.opdflow.local', name: 'Reset Nurse' },

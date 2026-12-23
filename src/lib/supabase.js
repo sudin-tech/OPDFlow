@@ -8,6 +8,36 @@ export async function fetchRealtimeToken() {
 }
 
 let cachedClient = null;
+let realtimeIdentityEpoch = 0;
+
+/** Current realtime identity generation, bumped whenever the active clinic or session changes. */
+export function getRealtimeIdentityEpoch() {
+  return realtimeIdentityEpoch;
+}
+
+/**
+ * Tear down the Realtime client and every channel it owns. The next call to
+ * getSupabaseClient() creates a fresh client whose accessToken callback asks
+ * /api/realtime/token for the server-resolved active clinic, so no channel or
+ * token from the previous clinic survives a switch or sign-out.
+ */
+export function resetRealtimeIdentity() {
+  realtimeIdentityEpoch += 1;
+  if (cachedClient) {
+    try {
+      const result = cachedClient.removeAllChannels();
+      if (result && typeof result.catch === 'function') result.catch(() => {});
+    } catch {
+      // A partially initialised client still gets dropped below.
+    }
+  }
+  cachedClient = null;
+  if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
+    window.dispatchEvent(
+      new CustomEvent('opdflow:realtime-identity-reset', { detail: { epoch: realtimeIdentityEpoch } }),
+    );
+  }
+}
 
 /**
  * Single browser Supabase client used only for Realtime. Identity stays with
@@ -38,5 +68,5 @@ export function getSupabaseClient() {
 
 /** Test-only reset for the lazy client singleton. */
 export function resetSupabaseClientForTests() {
-  cachedClient = null;
+  resetRealtimeIdentity();
 }

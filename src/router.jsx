@@ -19,6 +19,28 @@ const AppLayout = lazy(() => import('./pages/app/AppLayout.jsx').then((module) =
 const OverviewPage = lazy(() =>
   import('./pages/app/OverviewPage.jsx').then((module) => ({ default: module.OverviewPage })),
 );
+const StaffPage = lazy(() => import('./pages/app/StaffPage.jsx').then((module) => ({ default: module.StaffPage })));
+const SettingsPage = lazy(() =>
+  import('./pages/app/SettingsPage.jsx').then((module) => ({ default: module.SettingsPage })),
+);
+const DoctorPage = lazy(() => import('./pages/app/DoctorPage.jsx').then((module) => ({ default: module.DoctorPage })));
+const PlatformLayout = lazy(() =>
+  import('./pages/platform/PlatformLayout.jsx').then((module) => ({ default: module.PlatformLayout })),
+);
+const PlatformClinicsPage = lazy(() =>
+  import('./pages/platform/PlatformClinicsPage.jsx').then((module) => ({ default: module.PlatformClinicsPage })),
+);
+const PlatformClinicDetailPage = lazy(() =>
+  import('./pages/platform/PlatformClinicDetailPage.jsx').then((module) => ({
+    default: module.PlatformClinicDetailPage,
+  })),
+);
+const PlatformAuditPage = lazy(() =>
+  import('./pages/platform/PlatformAuditPage.jsx').then((module) => ({ default: module.PlatformAuditPage })),
+);
+const PlatformRealtimePage = lazy(() =>
+  import('./pages/platform/PlatformRealtimePage.jsx').then((module) => ({ default: module.PlatformRealtimePage })),
+);
 const DisplayPage = lazy(() =>
   import('./pages/DisplayPage.jsx').then((module) => ({ default: module.DisplayPage })),
 );
@@ -36,7 +58,22 @@ export const router = createBrowserRouter([
   {
     path: '/app',
     element: loaded(<AppLayout />),
-    children: [{ index: true, element: loaded(<OverviewPage />) }],
+    children: [
+      { index: true, element: loaded(<OverviewPage />) },
+      { path: 'staff', element: loaded(<StaffPage />) },
+      { path: 'settings', element: loaded(<SettingsPage />) },
+      { path: 'doctor', element: loaded(<DoctorPage />) },
+    ],
+  },
+  {
+    path: '/platform',
+    element: loaded(<PlatformLayout />),
+    children: [
+      { index: true, element: loaded(<PlatformClinicsPage />) },
+      { path: 'clinics/:id', element: loaded(<PlatformClinicDetailPage />) },
+      { path: 'audit', element: loaded(<PlatformAuditPage />) },
+      { path: 'realtime', element: loaded(<PlatformRealtimePage />) },
+    ],
   },
   { path: '/display/:clinicSlug', element: loaded(<DisplayPage />) },
   { path: '*', element: <NotFoundPage /> },

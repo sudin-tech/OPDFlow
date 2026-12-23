@@ -11,6 +11,11 @@ import {
 import { writeAuditLog } from '../../lib/audit.js';
 import { hashPassword } from '../../lib/password.js';
 import { prisma } from '../../lib/prisma.js';
+import {
+  enqueueRealtimeEvent,
+  publishRealtimeEvents,
+  userTopic,
+} from '../../lib/realtime-publish.js';
 import { enforceRateLimit } from '../../lib/rate-limit.js';
 import { hashOpaqueToken } from '../../lib/tokens.js';
 import { parseWithSchema } from '../../lib/validation.js';
@@ -189,6 +194,7 @@ invitationsRouter.post('/invitations/accept', async (req, res, next) => {
     }
 
     const clinicDisplayName = invitation.clinic.displayName || invitation.clinic.name;
+    let events = [];
 
     try {
       await prisma.$transaction(async (tx) => {
@@ -243,7 +249,9 @@ invitationsRouter.post('/invitations/accept', async (req, res, next) => {
           where: { userId_clinicId: { userId, clinicId: invitation.clinicId } },
           select: { id: true },
         });
+        let membershipId;
         if (existingMembership) {
+          membershipId = existingMembership.id;
           await tx.clinicMembership.update({
             where: { id: existingMembership.id },
             data: {
@@ -256,10 +264,11 @@ invitationsRouter.post('/invitations/accept', async (req, res, next) => {
             },
           });
         } else {
+          membershipId = crypto.randomUUID();
           const membershipCount = await tx.clinicMembership.count({ where: { userId } });
           await tx.clinicMembership.create({
             data: {
-              id: crypto.randomUUID(),
+              id: membershipId,
               userId,
               clinicId: invitation.clinicId,
               role: invitation.role,
@@ -267,6 +276,19 @@ invitationsRouter.post('/invitations/accept', async (req, res, next) => {
               displayName: userName,
               isPrimary: membershipCount === 0,
               status: 'ACTIVE',
+            },
+          });
+        }
+
+        // Doctors need a profile row for availability, assignment, and own-doctor access.
+        if (invitation.role === 'DOCTOR') {
+          await tx.doctorProfile.upsert({
+            where: { membershipId },
+            update: {},
+            create: {
+              id: crypto.randomUUID(),
+              clinicId: invitation.clinicId,
+              membershipId,
             },
           });
         }
@@ -288,6 +310,22 @@ invitationsRouter.post('/invitations/accept', async (req, res, next) => {
           },
           tx,
         );
+
+        events = [
+          await enqueueRealtimeEvent(tx, {
+            topic: userTopic(userId),
+            type: 'notification.created',
+            clinicId: invitation.clinicId,
+            entityId: membershipId,
+            entityVersion: 1,
+            data: {
+              kind: 'INVITATION_ACCEPTED',
+              entityId: membershipId,
+              entityType: 'membership',
+            },
+            occurredAt: now,
+          }),
+        ];
       });
     } catch (error) {
       if (error?.code === 'P2002') {
@@ -298,6 +336,8 @@ invitationsRouter.post('/invitations/accept', async (req, res, next) => {
       }
       throw error;
     }
+
+    await publishRealtimeEvents(events);
 
     res.json({
       accepted: true,

@@ -38,6 +38,15 @@ export function originGuard(env) {
       // Better Auth parses its own request bodies; only the origin is enforced here.
       const fullPath = `${req.baseUrl || ''}${req.path}`;
       if (fullPath.startsWith('/api/auth/')) return next();
+      // Local storage is a stand-in for R2 presigned PUTs, which send the file's
+      // own MIME type. Origin/referer validation above still applies.
+      if (
+        fullPath === '/api/storage/local/upload' &&
+        env.STORAGE_DRIVER === 'local' &&
+        env.NODE_ENV !== 'production'
+      ) {
+        return next();
+      }
       const contentType = String(req.headers['content-type'] || '').toLowerCase();
       if (!contentType.startsWith('application/json')) {
         return next(

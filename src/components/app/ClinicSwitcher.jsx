@@ -15,6 +15,7 @@ import { useToast } from '../ui/Toast.jsx';
 import { ME_QUERY_KEY } from '../../features/auth/use-me.js';
 import { setActiveClinic } from '../../features/auth/auth-api.js';
 import { clinicStatusLabel, roleLabel } from '../../lib/format.js';
+import { resetRealtimeIdentity } from '../../lib/supabase.js';
 
 const STATUS_TONES = {
   ACTIVE: 'success',
@@ -53,10 +54,13 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
     mutationFn: ({ clinicId }) => setActiveClinic(clinicId),
     onSuccess: (nextMe) => {
       setError(null);
-      queryClient.setQueryData(ME_QUERY_KEY, nextMe);
-      queryClient.invalidateQueries({
+      // Drop every clinic-scoped query and tear down the Realtime client so no
+      // channel, token, or cached response from the previous clinic remains.
+      queryClient.removeQueries({
         predicate: (query) => query.queryKey[0] !== 'me',
       });
+      resetRealtimeIdentity();
+      queryClient.setQueryData(ME_QUERY_KEY, nextMe);
       toast({
         title: 'Active clinic changed',
         description: `You are now working in ${nextMe.activeClinic?.displayName || 'the selected clinic'}.`,

@@ -132,6 +132,10 @@ export const EVENT_CATALOG = Object.freeze({
     entityType: 'doctor_queue',
     dataKeys: ['waitingCount', 'inConsultationCount'],
   },
+  'doctor.availability.updated': {
+    entityType: 'doctor_availability',
+    dataKeys: ['doctorId', 'dayOfWeek', 'slotMinutes', 'isActive'],
+  },
   'display.state.changed': {
     entityType: 'display_state',
     dataKeys: ['currentToken', 'currentRoom', 'upcomingTokens', 'updatedAt'],

@@ -91,6 +91,12 @@ const SAMPLE_DATA = {
   'lab.order.created': { priority: 'NORMAL', status: 'ORDERED' },
   'lab.order.updated': { priority: 'STAT', status: 'RESULT_READY' },
   'doctor.queue.changed': { waitingCount: 4, inConsultationCount: 1 },
+  'doctor.availability.updated': {
+    doctorId: IDS.doctor,
+    dayOfWeek: 1,
+    slotMinutes: 15,
+    isActive: true,
+  },
   'display.state.changed': {
     currentToken: 12,
     currentRoom: 'Room 1',

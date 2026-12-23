@@ -17,7 +17,12 @@ export function safeNextPath(value, fallback = '/app') {
   try {
     const url = new URL(candidate, 'https://opdflow.local');
     if (url.origin !== 'https://opdflow.local') return fallback;
-    if (url.pathname !== '/app' && !url.pathname.startsWith('/app/')) return fallback;
+    const allowed =
+      url.pathname === '/app' ||
+      url.pathname.startsWith('/app/') ||
+      url.pathname === '/platform' ||
+      url.pathname.startsWith('/platform/');
+    if (!allowed) return fallback;
     return `${url.pathname}${url.search}`;
   } catch {
     return fallback;

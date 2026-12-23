@@ -20,10 +20,19 @@ process.env.SUPABASE_JWT_KID = 'test-only-jwt-kid';
 process.env.SUPABASE_SECRET_KEY ||= 'test-only-supabase-secret-key';
 process.env.REALTIME_TOKEN_TTL_SECONDS = '300';
 process.env.STORAGE_DRIVER = 'local';
+process.env.LOCAL_STORAGE_DIR = process.env.LOCAL_STORAGE_DIR || '.tmp/storage-test';
 process.env.EMAIL_DRIVER = 'outbox';
 process.env.OUTBOX_DIR = '.tmp/outbox-test';
 process.env.ALLOW_DEMO_SEED = 'false';
 process.env.LOG_TESTS = process.env.LOG_TESTS || 'false';
+
+// Keep default integration requests fast and deterministic: publish calls are
+// stubbed as successful unless a test explicitly overrides the publisher.
+const { configureRealtimePublisherForTests } = await import('../server/lib/realtime-publish.js');
+configureRealtimePublisherForTests({
+  fetchImpl: async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+  retryDelaysMs: [],
+});
 
 afterAll(async () => {
   const { disconnectPrisma } = await import('../server/lib/prisma.js');

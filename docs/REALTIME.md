@@ -150,6 +150,7 @@ Every broadcast payload uses this exact shape:
 | lab | `lab.order.created` | `lab_order` | `priority`, `status` |
 | lab | `lab.order.updated` | `lab_order` | `priority`, `status` |
 | doctor | `doctor.queue.changed` | `doctor_queue` | `waitingCount`, `inConsultationCount` |
+| doctor | `doctor.availability.updated` | `doctor_availability` | `doctorId`, `dayOfWeek`, `slotMinutes`, `isActive` |
 | display | `display.state.changed` | `display_state` | `currentToken`, `currentRoom`, `upcomingTokens` (numbers only), `updatedAt` |
 | user | `notification.created` | `notification` | `kind`, `entityId`, `entityType` (no message text if it could contain PHI; use a fixed template key) |
 | user | `membership.changed` | `membership` | `clinicId`, `status` (user fetches details via API) |
@@ -222,6 +223,8 @@ Content-Type: application/json
 - Multiple events in one transaction may be batched into one `messages` array. If a batch partially fails, all rows remain unpublished until the drain endpoint retries; clients dedupe repeated `id`s.
 - `realtime_events` is retained for 7 days. Cleanup happens opportunistically in `POST /api/platform/realtime/drain` (or a documented maintenance script), not via a cron/worker.
 
+**Phase 4 implementation (`server/lib/realtime-publish.js`):** `enqueueRealtimeEvent` inserts the event row in the business transaction (raw `INSERT` without `RETURNING`, because `authenticated` has insert but not select rights on `realtime_events`) and `nextEntityVersion` serializes per-entity versions. `publishRealtimeEvents` runs after commit, POSTs to `{SUPABASE_URL}/realtime/v1/api/broadcast` with the server-only secret key and `private: true`, uses a 2-second timeout with 250 ms/750 ms retries, records `published_at`/`attempts`/`last_error`, and never fails the HTTP request. `configureRealtimePublisherForTests` stubs success in unit/integration setup. The platform drain endpoint uses the same publisher path with a 30-second grace window and 7-day retention purge.
+
 ### 5.3 Admin drain endpoint
 
 `POST /api/platform/realtime/drain` — `SUPER_ADMIN` only, rate limited, audit logged:
@@ -256,6 +259,8 @@ Content-Type: application/json
 ### 6.3 Cleanup rules
 
 On route change, clinic switch, logout, invitation acceptance that changes membership, 401 sign-out, or unmount: remove channels, clear timeouts/retry timers, clear query caches for the old clinic, and abort in-flight fetches where possible. Never keep channel callbacks referencing a previous clinic.
+
+**Phase 4 client identity reset:** `src/lib/supabase.js` exports `resetRealtimeIdentity()` (removes all channels, clears the cached singleton, bumps the identity epoch, and dispatches `opdflow:realtime-identity-reset` with `{ epoch }`), `getRealtimeIdentityEpoch()`, and `resetSupabaseClientForTests()`. `ClinicSwitcher` persists the new active clinic, removes every React Query cache except `['me']`, resets the Realtime identity, and updates `['me']`; `AppLayout` and `PlatformLayout` reset identity before clearing all caches on sign-out. `doctor.availability.updated` was added to the allowlisted payload builders, snapshot, and forbidden-key tests for Phase 4 availability writes.
 
 ## 7. Presence
 

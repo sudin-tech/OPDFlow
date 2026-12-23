@@ -79,47 +79,52 @@ Public sign-up endpoints return 404/403 or are disabled by configuration. The fi
 
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/api/platform/clinics` | List clinics with status, slug, onboarding step, created date, aggregate counts only |
-| POST | `/api/platform/clinics` | Create clinic + initial onboarding state (name, display name, slug, contact, timezone) in a transaction; audit + platform event |
+| GET | `/api/platform/clinics` | List clinics with status, slug, onboarding step, created date, and aggregate active-staff/pending-invite counts only |
+| POST | `/api/platform/clinics` | Create clinic + initial onboarding state and default opening hours (Sun–Fri 09:00–17:00, Sat closed) in a transaction; accepts `{ name, displayName, slug, phone?, email?, address?, timezone, currency }`; status `ONBOARDING`, step `PROFILE`; audit `clinic.created` + platform event |
 | GET | `/api/platform/clinics/:id` | Clinic detail, onboarding state, aggregate counts; no patient rows |
-| PATCH | `/api/platform/clinics/:id` | Update clinic metadata/onboarding step |
-| POST | `/api/platform/clinics/:id/invite-admin` | Create invitation for a clinic admin (hashed token; dev outbox email); audit |
-| POST | `/api/platform/clinics/:id/suspend` | Requires confirmation flag/body reason? Suspends clinic, sets `suspended_at`, audit + user/display events; members' API access and token minting blocked |
-| POST | `/api/platform/clinics/:id/reactivate` | Restores ACTIVE; audit |
-| GET | `/api/platform/metrics` | Aggregate counts by clinic/date range: active memberships, appointments, queue entries; never patient-level data |
-| GET | `/api/platform/audit` | Platform audit log (clinic lifecycle, invitations, suspension), paginated |
-| POST | `/api/platform/realtime/drain` | Republish pending realtime events older than grace window, purge >7 days; audit; rate limited |
-| GET | `/api/platform/realtime/status` | Counts of unpublished/failed events in last 7 days (no payloads) |
+| PATCH | `/api/platform/clinics/:id` | Update clinic metadata and `onboardingStep` (`PROFILE`, `HOURS`, `DEPARTMENTS`, `SERVICES`, `TEAM`, `COMPLETE`); `COMPLETE` on an onboarding clinic activates it and audits `clinic.updated` + `clinic.activated` |
+| POST | `/api/platform/clinics/:id/invite-admin` | Body `{ email, name?, title? }`; creates a `CLINIC_ADMIN` invitation with hashed token (7-day TTL), device outbox email, duplicate-pending and suspended-clinic guards; audits `invitation.created` |
+| POST | `/api/platform/invitations/:id/resend` | Rotate token and extend expiry by 7 days; audit `invitation.resent` |
+| DELETE | `/api/platform/invitations/:id` | Revoke a pending platform invitation; audit `invitation.revoked` |
+| POST | `/api/platform/clinics/:id/suspend` | Body `{ confirm: true, reason? }`; rejects without explicit confirmation; sets status `SUSPENDED`/`suspendedAt`, audits `clinic.suspended`, emits `clinic.status_changed` on `platform:clinics`, notifies active members; API access and realtime token minting are blocked on the next request |
+| POST | `/api/platform/clinics/:id/reactivate` | Body `{}`; restores `ACTIVE`, audits `clinic.reactivated`, emits status event and notifies active members |
+| GET | `/api/platform/metrics` | Aggregate counts by clinic/date range (max 366 days): active memberships, appointments, queue entries; never patient-level data |
+| GET | `/api/platform/audit` | Platform audit log (clinic lifecycle, invitations, suspension, drain), filters by allowed action/clinic, paginated; platform audit actions are allowlisted |
+| GET | `/api/platform/realtime/status` | Counts of unpublished/failed events in last 7 days (no payloads, topics, or patient data) |
+| POST | `/api/platform/realtime/drain` | Rate limited (6/min); republishes unpublished events older than a 30-second grace window within 7 days (batches of 100), purges rows older than 7 days (batches of 500); audits `platform.realtime.drained` |
 
 ### 4.4 Clinic settings (`CA` manages; some reads for clinic staff)
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/api/clinic` | Clinic staff (read subsets by role) | Current clinic profile, hours, onboarding step |
-| PATCH | `/api/clinic` | CA | Update clinic profile fields (display name, name, phone, email, address, timezone, currency) |
-| POST | `/api/clinic/logo` | CA | Initiate logo upload via storage flow (image only, small limit) |
-| GET/PUT | `/api/clinic/hours` | CA write; staff read | Opening hours per weekday |
+| GET | `/api/clinic` | Clinic staff (read subsets by role) | Current clinic profile, hours, onboarding step, and short-lived signed `logoUrl`/`logoExpiresAt` when a logo exists |
+| PATCH | `/api/clinic` | CA | Update clinic profile fields (display name, name, phone, email, address, timezone, currency); computes the actual diff and audits `clinic.updated` only when fields change |
+| POST | `/api/clinic/logo` | CA | Initiate a logo upload: image-only (PNG/JPEG/WebP), max 512 KB, key `clinics/{clinicId}/branding/logo/{randomUUID}.{ext}`; returns `{ uploadId, uploadUrl, method, headers, expiresAt, maxBytes }` without exposing the key |
+| POST | `/api/clinic/logo/complete` | CA | Body `{ uploadId }`; verifies object existence, size, content type, and magic bytes, updates `clinic.logoKey`, deletes the previous logo, audits `clinic.logo_updated`; returns fresh signed `logoUrl` |
+| GET/PUT | `/api/clinic/hours` | CA write; staff read | Opening hours per weekday (`dayOfWeek` 0–6, `HH:mm`, closed flag); PUT replaces the week atomically and audits `clinic.hours_updated` |
 | GET | `/api/clinic/departments` | Staff | List departments |
-| POST/PATCH/DELETE | `/api/clinic/departments[/:id]` | CA | Manage departments (soft-deactivate with `isActive`) |
+| POST/PATCH/DELETE | `/api/clinic/departments[/:id]` | CA | Manage departments; DELETE soft-deactivates (`isActive: false`); audits `department.created`/`updated`/`deactivated` |
 | GET | `/api/clinic/services` | Staff | List services |
-| POST/PATCH | `/api/clinic/services[/:id]` | CA | Manage services, durations, price |
-| GET | `/api/clinic/audit` | CA | Clinic audit log, paginated, no secrets |
+| POST/PATCH | `/api/clinic/services[/:id]` | CA | Manage services, durations, optional price (`NUMERIC(12,2)` strings); audits service actions |
+| GET | `/api/clinic/audit` | CA | Clinic audit log, paginated, no secrets; actor details resolved as `{ id, name, email }` |
 
 ### 4.5 Staff and invitations (`CA` full; `SA` can invite clinic admin through platform route)
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/api/staff` | CA | Memberships with user, role, title, status, doctor profile summary |
-| POST | `/api/staff/invitations` | CA | Body `{ email, role, title?, displayName? }`; creates invitation with hashed token, returns metadata (raw token only in dev outbox/never logged in production); audit + event; cannot invite SUPER_ADMIN |
-| GET | `/api/staff/invitations` | CA | Pending/recent invitations (never raw tokens) |
-| POST | `/api/staff/invitations/:id/resend` | CA | Rotates token, extends expiry; audit |
-| DELETE | `/api/staff/invitations/:id` | CA | Revoke pending invitation |
+| GET | `/api/staff` | CA | Returns `{ staff, counts: { total, active, suspended, revoked, admins } }`; memberships with user, role, title, status, doctor profile summary |
+| GET | `/api/staff/invitations` | CA | Returns `{ invitations, counts }` with `PENDING|ACCEPTED|REVOKED|EXPIRED` (never raw tokens); expired is derived from `expiresAt` |
+| POST | `/api/staff/invitations` | CA | Body `{ email, role, title?, displayName? }`; rejects `SUPER_ADMIN` and duplicate pending/active memberships (`INVITATION_PENDING`, `ALREADY_A_MEMBER`); creates hashed token (7-day TTL), returns metadata only (raw token only in dev outbox/never logged in production); audit + user event |
+| POST | `/api/staff/invitations/:id/resend` | CA | Rotates token and extends expiry; refuses non-revivable states; audits `invitation.resent` |
+| DELETE | `/api/staff/invitations/:id` | CA | Revoke pending invitation; audits `invitation.revoked` |
 | GET | `/api/invitations/:token` | Public with token | Sanitized invitation preview: clinic display name/timezone, role, title, invited email, expiry. Rate limited 60/min/IP; 404 `INVITATION_INVALID`, 410 revoked/used/expired, 403 clinic suspended/not active |
-| POST | `/api/invitations/accept` | Public with token; signed-in session for existing accounts | Body `{ token, name?, password? }`; validates hash/expiry/status, atomically creates a new user/credential account/membership/preference for new emails, or links a matching signed-in account without a password; `SIGN_IN_REQUIRED`/`EMAIL_MISMATCH` 403 for existing accounts; single-use conditional claim; audit + user event. Rate limited 15/15min/IP |
-| PATCH | `/api/staff/:membershipId` | CA | Change role/title/status (suspend/reactivate); cannot remove last active clinic admin; audit + user event + token revoke where needed |
-| DELETE | `/api/staff/:membershipId` | CA | Revoke membership (`REVOKED`), cannot target self if last admin; audit + user event |
-| GET/PUT | `/api/doctor/profile` | DR (own) / CA read | Doctor profile fields: specialty, registration number, consultation minutes, accepting queue |
-| GET/POST/PATCH/DELETE | `/api/doctor/availability[/:id]` | DR own; CA manage clinic-wide | Availability templates; writes version and realtime event |
+| POST | `/api/invitations/accept` | Public with token; signed-in session for existing accounts | Body `{ token, name?, password? }`; validates hash/expiry/status, atomically creates a new user/credential account/membership/preference for new emails, or links a matching signed-in account without a password; creates a doctor profile for `DOCTOR` invitations; `SIGN_IN_REQUIRED`/`EMAIL_MISMATCH` 403 for existing accounts; single-use conditional claim; audit + user event. Rate limited 15/15min/IP |
+| PATCH | `/api/staff/:membershipId` | CA | Body `{ role?, title?, status?: 'ACTIVE'|'SUSPENDED' }`; auto-creates a doctor profile when promoted to `DOCTOR`; refuses last active admin demotion/suspension/revocation (`LAST_CLINIC_ADMIN`) and already-revoked memberships (`MEMBERSHIP_REVOKED`); audits membership changes and emits `membership.changed` on `user:{userId}` |
+| DELETE | `/api/staff/:membershipId` | CA | Revoke membership (`REVOKED`), cannot target/remove the last active clinic admin; audits and emits `membership.changed` |
+| GET | `/api/doctor/profile?doctorId=` | DR own; CA requires `doctorId` | Returns `{ profile }` with specialty, registration number, consultation minutes, accepting queue; doctors can only read their own profile |
+| PUT | `/api/doctor/profile` | DR only | Updates own `{ specialty?, registrationNumber?, consultationMinutes (5–240), isAcceptingQueue }`; audits `doctor.profile_updated` |
+| GET | `/api/doctor/availability` | DR own; CA clinic-wide | Availability blocks with day, `HH:mm` start/end, slot minutes, active flag, and version |
+| POST/PATCH/DELETE | `/api/doctor/availability[/:id]` | DR own; CA manage clinic-wide | Validate `end > start`, `slotMinutes` 5–240 (default 15), rejects overlaps (`AVAILABILITY_OVERLAP`) and stale `expectedVersion` (`409 VERSION_CONFLICT`); versions increment; writes realtime event `doctor.availability.updated`; audits `doctor.availability_created|updated|deleted` |
 
 ### 4.6 Patients
 
@@ -202,6 +207,8 @@ Queue mutation rules: all status transitions lock the entry row in the transacti
 | GET | `/api/documents/:id/shares` | CA, creator | List shares metadata (no tokens) |
 | DELETE | `/api/documents/:id/shares/:shareId` | CA, creator | Revoke |
 | POST | `/api/share/resolve` | Public (token in JSON body) | Rate limited; uniform failures; logs access; returns share page metadata + 60s signed URL |
+
+Storage foundation (Phase 4) implements the adapter interface (`server/lib/storage/`) and the provider-neutral upload/complete/download flow used by clinic logos; document endpoints remain Phase 8. In non-production with `STORAGE_DRIVER=local`, signed URLs resolve to local-only routes `PUT /api/storage/local/upload?token=...` (raw body, JSON Content-Type handled for JSON-bodied dev use) and `GET /api/storage/local/file?token=...` (`Content-Disposition: attachment`, `Cache-Control: no-store`). Both return 404 in production, reject path traversal/symlinks, and use encrypted short-lived tokens rather than raw storage keys.
 
 ### 4.12 Analytics and forecasting
 

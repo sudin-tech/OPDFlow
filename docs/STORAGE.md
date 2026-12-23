@@ -62,7 +62,7 @@ No R2 variable is prefixed with `VITE_`; presigned URLs are produced by the API.
 ```
 
 - **R2 adapter** uses an S3-compatible client (`@aws-sdk/client-s3` and presigner) with `forcePathStyle` as required by R2. Presigned PUT binds `Content-Type` and `Content-Length` where supported by the SDK (`PutObjectCommand` with `ContentType`, `ContentLength` and matching signed headers). GET signs `ResponseContentDisposition` and `ResponseContentType` so the browser downloads safely. Signing uses the internal endpoint unless a browser-facing endpoint is configured.
-- **Local adapter** stores files under `LOCAL_STORAGE_DIR` (gitignored) and issues app-local signed URLs with an HMAC signature and short expiry for use in development only. The dev download route resolves keys safely within the storage root, rejects path traversal/symlinks, and is disabled in production. Local adapter must not be selectable in production (`STORAGE_DRIVER=local` fails startup when `NODE_ENV=production`).
+- **Local adapter** stores files under `LOCAL_STORAGE_DIR` (gitignored) and issues app-local signed URLs for use in development only. Tokens are AES-256-GCM sealed with a key derived from `BETTER_AUTH_SECRET`, carry kind/key/MIME/expiry (never the raw key in the URL), and expire with the same 5-minute upload / 60-second download TTLs. The dev routes resolve keys safely within the storage root, reject path traversal and symlinks (`lstat` per segment plus `realpath` containment), derive download content type from the validated extension, send `Content-Disposition: attachment` and `Cache-Control: no-store`, and are not mounted in production. `STORAGE_DRIVER=local` fails startup when `NODE_ENV=production`. The upload dev route accepts raw bytes before the JSON body parser and is origin-checked; the local upload special-case accepts a JSON Content-Type only for the dev route. Both implementations land in Phase 4 (`server/lib/storage/`), covering the clinic logo flow; document upload/share endpoints remain Phase 8.
 
 ## 4. Key design
 
@@ -72,7 +72,7 @@ clinics/{clinicId}/documents/{documentId}/{randomUUID}.{ext}
 
 - `clinicId` and `documentId` are UUIDs; the trailing random UUID is generated server-side. The key is stored in `documents.storage_key` and is never sent to clients, logs, realtime payloads, or analytics.
 - Extension is derived from the validated MIME type (`pdf`, `jpg`, `png`, `webp`), not from the uploaded filename.
-- Clinic logos use a separate key prefix `clinics/{clinicId}/branding/logo/{randomUUID}.{ext}` with stricter size limits (for example ≤ 512 KB) and image-only MIME types.
+- Clinic logos use a separate key prefix `clinics/{clinicId}/branding/logo/{randomUUID}.{ext}` with stricter size limits (≤ 512 KB) and image-only MIME types (PNG/JPEG/WebP). The logo flow is implemented in Phase 4: `POST /api/clinic/logo` returns `{ uploadId, uploadUrl, method, headers, expiresAt, maxBytes }`; the client PUTs the bytes directly; `POST /api/clinic/logo/complete` verifies HEAD metadata and magic bytes, replaces `clinic.logoKey`, deletes the previous object, and audits `clinic.logo_updated`. `GET /api/clinic` returns a freshly signed `logoUrl` + `logoExpiresAt`; storage keys are never sent to clients, logs, or realtime payloads.
 
 ## 5. Upload flow
 
@@ -114,9 +114,9 @@ A user can list documents (`GET /api/documents?patientId=...`) with metadata onl
 
 ## 9. Local development adapter
 
-- `STORAGE_DRIVER=local`, `LOCAL_STORAGE_DIR=.dev-storage` (gitignored). The API simulates presigned PUT/GET with signed, expiring local URLs handled by dev-only routes; the browser still follows the same upload → complete → download/share flow.
+- `STORAGE_DRIVER=local`, `LOCAL_STORAGE_DIR=.dev-storage` (gitignored). The API simulates presigned PUT/GET with signed, expiring local URLs handled by dev-only routes (`PUT /api/storage/local/upload?token=...`, `GET /api/storage/local/file?token=...`); the browser still follows the same upload → complete → download/share flow. Tokens are sealed with AES-256-GCM using `BETTER_AUTH_SECRET`, so the raw key never appears in the URL; local routes are not mounted in production and reject traversal/symlinks.
 - Seed data may include tiny synthetic sample documents generated locally; they are clearly labelled demo and contain no real patient information.
-- Tests use the local adapter with a temporary directory and fake timers for expiry.
+- Tests use the local adapter with a temporary directory; `tests/setup.js` configures `.tmp/storage-test` and `STORAGE_DRIVER=local`. `tests/integration/clinic-settings.test.js` covers the logo upload/complete/download/replace flow and magic-byte validation.
 
 ## 10. Testing checklist
 

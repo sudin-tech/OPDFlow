@@ -20,6 +20,7 @@ const developmentDefaults = {
   DIRECT_URL: 'postgresql://postgres@127.0.0.1:55432/opdflow_dev?schema=public',
   VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
   VITE_SUPABASE_PUBLISHABLE_KEY: 'local-placeholder-not-a-real-key',
+  SUPABASE_URL: 'http://127.0.0.1:54321',
   SUPABASE_SECRET_KEY: 'local-placeholder-not-a-real-key',
   SUPABASE_JWT_SECRET: 'local-development-realtime-jwt-secret-0123456789abcdef',
   REALTIME_TOKEN_TTL_SECONDS: '300',
@@ -51,6 +52,7 @@ const serverEnvSchema = z
       .min(1)
       .refine((value) => /^postgres(ql)?:\/\//.test(value), 'DIRECT_URL must be a PostgreSQL URL'),
 
+    SUPABASE_URL: z.string().url(),
     SUPABASE_SECRET_KEY: z.string().min(1),
     SUPABASE_JWT_SECRET: z.string().min(32, 'SUPABASE_JWT_SECRET must be at least 32 characters'),
     SUPABASE_JWT_KID: z
@@ -83,6 +85,7 @@ const serverEnvSchema = z
         'BETTER_AUTH_SECRET',
         'BETTER_AUTH_URL',
         'DATABASE_URL',
+        'SUPABASE_URL',
         'SUPABASE_SECRET_KEY',
         'SUPABASE_JWT_SECRET',
         'APP_ORIGIN',
@@ -91,6 +94,13 @@ const serverEnvSchema = z
         if (!value[key]) {
           ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
         }
+      }
+      if (value.STORAGE_DRIVER === 'local') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['STORAGE_DRIVER'],
+          message: 'STORAGE_DRIVER=local is not allowed in production',
+        });
       }
       if (value.BETTER_AUTH_SECRET.startsWith('local-development')) {
         ctx.addIssue({
@@ -145,6 +155,10 @@ export function parseServerEnv(raw = process.env) {
         if (key in developmentDefaults) merged[key] = developmentDefaults[key];
       }
     }
+  }
+  // The server-side Broadcast URL uses the same project URL as the browser.
+  if (!merged.SUPABASE_URL) {
+    merged.SUPABASE_URL = raw.SUPABASE_URL || raw.VITE_SUPABASE_URL;
   }
   const result = serverEnvSchema.safeParse(merged);
   if (!result.success) {

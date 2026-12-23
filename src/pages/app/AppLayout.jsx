@@ -1,7 +1,18 @@
 import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ExternalLink, LayoutDashboard, LogOut, Menu, MonitorPlay } from 'lucide-react';
+import {
+  ChevronDown,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  MonitorPlay,
+  Settings,
+  ShieldCheck,
+  Stethoscope,
+  Users,
+} from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar.jsx';
 import { BrandMark } from '../../components/ui/BrandMark.jsx';
 import { Button } from '../../components/ui/Button.jsx';
@@ -23,6 +34,7 @@ import { signOut } from '../../features/auth/auth-api.js';
 import { SESSION_ACTIVE_KEY } from '../../features/auth/navigation.js';
 import { cn } from '../../lib/cn.js';
 import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
+import { resetRealtimeIdentity } from '../../lib/supabase.js';
 import { useClock } from '../../lib/use-clock.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
@@ -54,6 +66,10 @@ function ClinicClock({ timeZone }) {
 function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
   const activeClinic = data.activeClinic;
   const user = data.user;
+  const role = activeClinic?.role || null;
+  const canManageClinic = role === 'CLINIC_ADMIN';
+  const canOpenDoctorPage = role === 'DOCTOR' || role === 'CLINIC_ADMIN';
+  const isPlatformAdmin = user.platformRole === 'SUPER_ADMIN';
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -77,6 +93,30 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
               Overview
             </NavLink>
           </li>
+          {canManageClinic ? (
+            <li>
+              <NavLink to="/app/staff" onClick={onNavigate} className={navLinkClass}>
+                <Users aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Staff
+              </NavLink>
+            </li>
+          ) : null}
+          {canOpenDoctorPage ? (
+            <li>
+              <NavLink to="/app/doctor" onClick={onNavigate} className={navLinkClass}>
+                <Stethoscope aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Doctor settings
+              </NavLink>
+            </li>
+          ) : null}
+          {canManageClinic ? (
+            <li>
+              <NavLink to="/app/settings" onClick={onNavigate} className={navLinkClass}>
+                <Settings aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Clinic settings
+              </NavLink>
+            </li>
+          ) : null}
           {activeClinic?.slug ? (
             <li>
               <a
@@ -90,6 +130,18 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
                 <span className="min-w-0 flex-1">Waiting-room display</span>
                 <ExternalLink aria-hidden="true" className="size-4 shrink-0 text-text-muted" />
               </a>
+            </li>
+          ) : null}
+          {isPlatformAdmin ? (
+            <li>
+              <Link
+                to="/platform"
+                onClick={onNavigate}
+                className={cn(NAV_LINK_BASE, 'border-transparent text-text hover:bg-surface-muted')}
+              >
+                <ShieldCheck aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Platform console
+              </Link>
             </li>
           ) : null}
         </ul>
@@ -125,7 +177,15 @@ function AppLayoutInner() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const activeClinic = data?.activeClinic || null;
   const timeZone = activeClinic?.timezone || 'Asia/Kathmandu';
-  const pageTitle = location.pathname === '/app' ? 'Overview' : 'Clinic';
+  const pageTitle = location.pathname === '/app'
+    ? 'Overview'
+    : location.pathname.startsWith('/app/staff')
+      ? 'Staff'
+      : location.pathname.startsWith('/app/settings')
+        ? 'Clinic settings'
+        : location.pathname.startsWith('/app/doctor')
+          ? 'Doctor settings'
+          : 'Clinic';
 
   useDocumentTitle(pageTitle);
 
@@ -137,6 +197,7 @@ function AppLayoutInner() {
       } catch {
         // Storage can be unavailable in privacy modes; sign-out still clears the cookie.
       }
+      resetRealtimeIdentity();
       queryClient.clear();
       navigate('/login', { replace: true });
     },
@@ -216,6 +277,17 @@ function AppLayoutInner() {
                     <span className="block text-label font-normal text-text-muted">{data.user.email}</span>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator />
+                  {data.user.platformRole === 'SUPER_ADMIN' ? (
+                    <>
+                      <DropdownMenuItem asChild>
+                        <Link to="/platform">
+                          <ShieldCheck aria-hidden="true" className="size-4" />
+                          Platform console
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
+                  ) : null}
                   <DropdownMenuItem onSelect={handleSignOut} disabled={signOutMutation.isPending}>
                     <LogOut aria-hidden="true" className="size-4" />
                     Sign out

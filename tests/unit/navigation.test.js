@@ -5,7 +5,15 @@ describe('safeNextPath', () => {
   it('keeps internal app destinations with query strings', () => {
     expect(safeNextPath('/app')).toBe('/app');
     expect(safeNextPath('/app/queue?tab=waiting')).toBe('/app/queue?tab=waiting');
+    expect(safeNextPath('/platform')).toBe('/platform');
+    expect(safeNextPath('/platform/clinics/abc?tab=audit')).toBe('/platform/clinics/abc?tab=audit');
     expect(safeNextPath('  /app  ')).toBe('/app');
+  });
+
+  it('rejects platform lookalike paths', () => {
+    expect(safeNextPath('/platform-evil')).toBe('/app');
+    expect(safeNextPath('/app/../platform')).toBe('/platform');
+    expect(safeNextPath('/clinics/1')).toBe('/app');
   });
 
   it('rejects external, protocol-relative, backslash, and control-character payloads', () => {

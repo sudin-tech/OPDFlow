@@ -350,6 +350,27 @@ exports[`realtime payload snapshot > matches the committed envelope snapshot for
     "envelope": {
       "clinicId": "20000000-0000-4000-8000-000000000001",
       "data": {
+        "dayOfWeek": 1,
+        "doctorId": "40000000-0000-4000-8000-000000000001",
+        "isActive": true,
+        "slotMinutes": 15,
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "doctor_availability",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "doctor.availability.updated",
+      "v": 1,
+    },
+    "type": "doctor.availability.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
         "currentRoom": "Room 1",
         "currentToken": 12,
         "upcomingTokens": [

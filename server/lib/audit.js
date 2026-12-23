@@ -21,16 +21,17 @@ export async function writeAuditLog(
   if (!action || typeof action !== 'string') {
     throw new Error('Audit action is required');
   }
-  return client.auditLog.create({
-    data: {
-      id: crypto.randomUUID(),
-      clinicId,
-      actorUserId,
-      action,
-      entityType,
-      entityId,
-      ...(metadata ? { metadata } : {}),
-      ipHash,
-    },
-  });
+  const id = crypto.randomUUID();
+  // Non-admin clinic roles may insert audit rows without SELECT permission on
+  // audit_logs (RLS only grants SELECT to clinic admins). INSERT ... RETURNING
+  // would fail for those roles, so execute a plain insert and return the data.
+  await client.$executeRaw`
+    INSERT INTO audit_logs (
+      id, clinic_id, actor_user_id, action, entity_type, entity_id, metadata, ip_hash
+    ) VALUES (
+      ${id}::uuid, ${clinicId}::uuid, ${actorUserId}::uuid, ${action}, ${entityType},
+      ${entityId}::uuid, ${metadata ? JSON.stringify(metadata) : null}::jsonb, ${ipHash}
+    )
+  `;
+  return { id, clinicId, actorUserId, action, entityType, entityId, metadata, ipHash };
 }

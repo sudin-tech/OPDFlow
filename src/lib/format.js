@@ -52,3 +52,24 @@ export const CLINIC_STATUS_LABELS = {
 export function clinicStatusLabel(status) {
   return CLINIC_STATUS_LABELS[status] || status || 'Unknown';
 }
+
+export const WEEKDAY_LABELS = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+export function weekdayLabel(dayOfWeek) {
+  return WEEKDAY_LABELS[dayOfWeek] || 'Day';
+}
+
+export function formatMoney(amount, currency = 'NPR') {
+  if (amount === null || amount === undefined || amount === '') return 'No price set';
+  const numeric = Number(amount);
+  if (!Number.isFinite(numeric)) return `${currency} ${amount}`;
+  return `${currency} ${numeric.toFixed(2)}`;
+}

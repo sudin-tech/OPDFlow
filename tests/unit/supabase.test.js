@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchRealtimeToken,
+  getRealtimeIdentityEpoch,
   getSupabaseClient,
+  resetRealtimeIdentity,
   resetSupabaseClientForTests,
 } from '../../src/lib/supabase.js';
 
@@ -40,5 +42,26 @@ describe('realtime browser client factory', () => {
     expect(typeof first.removeChannel).toBe('function');
     // With custom accessToken, Supabase Auth methods are disabled: identity stays with Better Auth.
     expect(() => first.auth.signInWithPassword).toThrow(/accessToken/);
+  });
+
+  it('resets realtime identity by dropping channels and creating a fresh client', () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'http://127.0.0.1:54321');
+    vi.stubEnv('VITE_SUPABASE_PUBLISHABLE_KEY', 'test-publishable-key');
+
+    const first = getSupabaseClient();
+    const removeAllChannels = vi.spyOn(first, 'removeAllChannels');
+    const epochBefore = getRealtimeIdentityEpoch();
+
+    resetRealtimeIdentity();
+    expect(removeAllChannels).toHaveBeenCalledTimes(1);
+    expect(getRealtimeIdentityEpoch()).toBe(epochBefore + 1);
+
+    const second = getSupabaseClient();
+    expect(second).not.toBe(first);
+    expect(getSupabaseClient()).toBe(second);
+
+    resetRealtimeIdentity();
+    expect(getRealtimeIdentityEpoch()).toBe(epochBefore + 2);
+    expect(getSupabaseClient()).not.toBe(second);
   });
 });

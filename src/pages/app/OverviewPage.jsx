@@ -35,8 +35,15 @@ export function OverviewPage() {
           title="No active clinic"
           description={
             data.user.platformRole === 'SUPER_ADMIN'
-              ? 'Platform administration uses a separate console that is not part of this version. Sign in with a clinic staff account to open a clinic shell.'
+              ? 'This account is a platform administrator account with no active clinic membership. Open the platform console to manage clinics.'
               : 'Your account is not attached to an active clinic membership yet. Ask a clinic administrator to send you an invitation.'
+          }
+          action={
+            data.user.platformRole === 'SUPER_ADMIN' ? (
+              <Button asChild>
+                <Link to="/platform">Open platform console</Link>
+              </Button>
+            ) : null
           }
         />
       </div>
