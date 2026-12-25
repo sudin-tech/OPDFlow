@@ -32,6 +32,9 @@ if (!LOCAL_HOSTS.has(targetHost) && process.env.ALLOW_DEMO_SEED !== 'true') {
 
 const { prisma, disconnectPrisma } = await import('../server/lib/prisma.js');
 const { hashPassword } = await import('../server/lib/password.js');
+const { addDaysToDateKey, clinicDateKey, clinicLocalDateTimeToUtc, weekdayForDateKey } = await import(
+  '../server/lib/clinic-time.js'
+);
 const crypto = await import('node:crypto');
 
 const DEMO_PASSWORD = process.env.SEED_DEMO_PASSWORD || 'OpdflowDemo!2026';
@@ -133,6 +136,9 @@ async function ensureClinicSetup(clinicId) {
       price: '500.00',
     },
   });
+  const service = await prisma.service.findUnique({
+    where: { clinicId_code: { clinicId, code: 'GENCONS' } },
+  });
 
   for (const test of [
     { code: 'CBC', name: 'Complete Blood Count' },
@@ -150,6 +156,8 @@ async function ensureClinicSetup(clinicId) {
     update: {},
     create: { clinicId, nextValue: 1 },
   });
+
+  return { department, service };
 }
 
 async function ensureDoctorProfile(membershipId, clinicId) {
@@ -186,6 +194,121 @@ async function ensureDoctorProfile(membershipId, clinicId) {
   return profile;
 }
 
+const DEMO_PATIENTS = [
+  {
+    fullName: 'Sita Gurung (Synthetic Demo)',
+    phone: '9800000011',
+    dateOfBirth: new Date('1992-04-18T00:00:00.000Z'),
+    gender: 'FEMALE',
+    address: 'Demo Lakeside, Pokhara (synthetic address)',
+    allergiesSummary: 'Penicillin (synthetic demo note)',
+  },
+  {
+    fullName: 'Ram Bahadur Thapa (Synthetic Demo)',
+    phone: '9800000012',
+    dateOfBirth: new Date('1985-11-02T00:00:00.000Z'),
+    gender: 'MALE',
+    address: 'Demo Chowk, Lalitpur (synthetic address)',
+    allergiesSummary: null,
+  },
+  {
+    fullName: 'Anita Shrestha (Synthetic Demo)',
+    phone: '9800000013',
+    dateOfBirth: new Date('1998-07-25T00:00:00.000Z'),
+    gender: 'FEMALE',
+    address: 'Demo Patan, Lalitpur (synthetic address)',
+    allergiesSummary: 'Dust, sulfa drugs (synthetic demo note)',
+  },
+  {
+    fullName: 'Bikash Karki (Synthetic Demo)',
+    phone: '9800000014',
+    dateOfBirth: new Date('1976-02-09T00:00:00.000Z'),
+    gender: 'MALE',
+    address: 'Demo Baneshwor, Kathmandu (synthetic address)',
+    allergiesSummary: null,
+  },
+];
+
+async function ensureDemoPatients(clinicId, createdById) {
+  const patients = [];
+  let sequence = 0;
+  for (const demo of DEMO_PATIENTS) {
+    sequence += 1;
+    const patientCode = `CLN-${String(sequence).padStart(6, '0')}`;
+    let patient = await prisma.patientProfile.findUnique({
+      where: { clinicId_patientCode: { clinicId, patientCode } },
+    });
+    if (!patient) {
+      patient = await prisma.patientProfile.create({
+        data: {
+          id: crypto.randomUUID(),
+          clinicId,
+          patientCode,
+          createdById,
+          ...demo,
+        },
+      });
+    }
+    patients.push(patient);
+  }
+  const counter = await prisma.patientCounter.findUnique({ where: { clinicId } });
+  const nextValue = Math.max(counter?.nextValue ?? 1, sequence + 1);
+  await prisma.patientCounter.upsert({
+    where: { clinicId },
+    update: { nextValue },
+    create: { clinicId, nextValue },
+  });
+  return patients;
+}
+
+async function ensureDemoAppointments({ clinicId, doctorId, patients, createdById, service }) {
+  const existing = await prisma.appointment.count({
+    where: { clinicId, reason: { startsWith: 'Synthetic demo' } },
+  });
+  if (existing > 0) return;
+
+  const plans = [
+    { patientIndex: 0, time: '09:30', status: 'SCHEDULED', reason: 'Synthetic demo: blood pressure follow-up' },
+    { patientIndex: 1, time: '10:00', status: 'CONFIRMED', reason: 'Synthetic demo: persistent cough review' },
+    { patientIndex: 2, time: '10:30', status: 'SCHEDULED', reason: 'Synthetic demo: new patient consultation' },
+  ];
+  const todayKey = clinicDateKey('Asia/Kathmandu', new Date());
+  let scheduled = 0;
+  for (let offset = 1; offset <= 21 && scheduled < plans.length; offset += 1) {
+    const dateKey = addDaysToDateKey(todayKey, offset);
+    const dayOfWeek = weekdayForDateKey(dateKey);
+    const block = await prisma.doctorAvailability.findFirst({
+      where: { clinicId, doctorId, dayOfWeek, isActive: true },
+      orderBy: { startTime: 'asc' },
+    });
+    if (!block) continue;
+    const plan = plans[scheduled];
+    const scheduledStart = clinicLocalDateTimeToUtc(dateKey, plan.time, 'Asia/Kathmandu');
+    const scheduledEnd = new Date(scheduledStart.getTime() + 15 * 60_000);
+    const blockStartMinutes = block.startTime.getUTCHours() * 60 + block.startTime.getUTCMinutes();
+    const blockEndMinutes = block.endTime.getUTCHours() * 60 + block.endTime.getUTCMinutes();
+    const startMinutes = Number(plan.time.slice(0, 2)) * 60 + Number(plan.time.slice(3, 5));
+    if (startMinutes < blockStartMinutes || startMinutes + 15 > blockEndMinutes) continue;
+    await prisma.appointment.create({
+      data: {
+        id: crypto.randomUUID(),
+        clinicId,
+        patientId: patients[plan.patientIndex].id,
+        doctorId,
+        departmentId: service.departmentId,
+        serviceId: service.id,
+        scheduledStart,
+        scheduledEnd,
+        status: plan.status,
+        reason: plan.reason,
+        createdById,
+        version: 1,
+      },
+    });
+    scheduled += 1;
+  }
+}
+
 async function main() {
   console.log('Seeding synthetic demo data (clearly labelled demo, not real patients).');
 
@@ -204,7 +327,7 @@ async function main() {
     address: 'Demo Lakeside, Pokhara (synthetic demo address)',
   });
 
-  await ensureClinicSetup(clinicA.id);
+  const clinicASetup = await ensureClinicSetup(clinicA.id);
   await ensureClinicSetup(clinicB.id);
 
   const superAdmin = await ensureUser({
@@ -255,7 +378,16 @@ async function main() {
     displayName: 'Demo Receptionist (Synthetic)',
   });
 
-  await ensureDoctorProfile(doctorMembershipA.id, clinicA.id);
+  const doctorProfileA = await ensureDoctorProfile(doctorMembershipA.id, clinicA.id);
+
+  const demoPatients = await ensureDemoPatients(clinicA.id, clinicAdmin.id);
+  await ensureDemoAppointments({
+    clinicId: clinicA.id,
+    doctorId: doctorProfileA.id,
+    patients: demoPatients,
+    createdById: clinicAdmin.id,
+    service: clinicASetup.service,
+  });
 
   await prisma.userPreference.upsert({
     where: { userId: clinicAdmin.id },
@@ -279,6 +411,9 @@ async function main() {
   console.log(`  CLINIC_ADMIN:   admin@demo.opdflow.local / ${DEMO_PASSWORD}  (clinics: ${clinicA.slug}, ${clinicB.slug})`);
   console.log(`  DOCTOR:         doctor@demo.opdflow.local / ${DEMO_PASSWORD}`);
   console.log(`  RECEPTIONIST:   reception@demo.opdflow.local / ${DEMO_PASSWORD}`);
+  console.log(
+    `  synthetic demo patients: ${demoPatients.length} in ${clinicA.slug} (labelled "Synthetic Demo"), with future demo appointments`,
+  );
   console.log(
     `  ids: superAdmin=${superAdmin.id} clinicAdmin=${clinicAdmin.id} membershipA=${adminMembershipA.id}`,
   );

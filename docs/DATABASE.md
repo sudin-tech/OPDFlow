@@ -131,9 +131,26 @@ Indexes: `(clinic_id, doctor_id, day_of_week)`. This table is in the realtime pu
 
 Constraints/indexes: unique `(clinic_id, patient_code)`, search index `(clinic_id, phone)`, index `(clinic_id, full_name)` (trigram optional), index `(linked_user_id)`. A patient's data at clinic A is not visible at clinic B; separate profiles are distinct records even if linked to the same account.
 
-### `patient_counters` (optional)
+### `patient_counters`
 
-Per-clinic patient code sequence `(clinic_id pk, next_value)` incremented atomically inside the same transaction as patient creation, mirroring `queue_counters`. (May share a generic counter table; final choice in Phase 5 migration.)
+Per-clinic patient code sequence `(clinic_id pk, next_value)` incremented atomically inside the same transaction as patient creation via one `INSERT ... ON CONFLICT (clinic_id) DO UPDATE SET next_value = patient_counters.next_value + 1 RETURNING next_value` statement, issuing `CLN-%06d`. Mirrors `queue_counters`; concurrent creates never receive the same code.
+
+### `idempotency_keys` (Phase 5)
+
+Clinic-scoped replay ledger for `Idempotency-Key` on patient create, appointment create, and appointment check-in.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid pk | |
+| `clinic_id` | uuid FK `clinics` | Cascade delete |
+| `scope` | text | `patients.create`, `appointments.create`, `appointments.check_in`; non-blank check |
+| `key` | text | 8-128 characters validated at the API boundary |
+| `request_hash` | text | SHA-256 of the canonical request (scope + body/appointment ID); mismatch returns 409 `IDEMPOTENCY_KEY_REUSED` |
+| `status` | text | `IN_PROGRESS` or `COMPLETED` |
+| `response_json` | jsonb nullable | Original response stored before commit for replay; contains the scoped patient/appointment response, never queried outside `withTenant()` |
+| `created_at`, `updated_at` | timestamptz | |
+
+Unique `(clinic_id, scope, key)`; index `(clinic_id, created_at)`. RLS restricts rows to the claim's clinic and `CLINIC_ADMIN`/`NURSE`/`RECEPTIONIST`, plus the restrictive `app.is_api_transaction()` guard; only API tenant transactions can read/write. Rows are inserted and completed in the same transaction as the business mutation, so rollback removes the claim. **MVP limitation:** no automatic purge job exists yet; ledger rows and their stored response snapshots are retained until a documented retention cleanup is added.
 
 ### `appointments`
 
@@ -149,6 +166,7 @@ Per-clinic patient code sequence `(clinic_id pk, next_value)` incremented atomic
 | `reason` | text nullable | Short non-clinical reason; never broadcast |
 | `created_by` | uuid FK `auth_users` | |
 | `checked_in_at`, `cancelled_at`, `completed_at` | timestamptz nullable | |
+| `cancel_reason` | text nullable | Added in Phase 5 migration, check `char_length <= 500`; required by cancel route |
 | `version` | int default 1 | Incremented on each mutation; used for realtime hints/events |
 | timestamps | | |
 

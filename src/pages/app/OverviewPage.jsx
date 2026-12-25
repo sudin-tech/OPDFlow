@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AlertTriangle, ExternalLink, MonitorPlay } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ExternalLink, MonitorPlay, UserRound } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
@@ -8,6 +8,7 @@ import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { useMe } from '../../features/auth/use-me.js';
 import { useClock } from '../../lib/use-clock.js';
 import { clinicStatusLabel, formatClinicDate, roleLabel } from '../../lib/format.js';
+import { canReadAppointments, canReadPatients } from '../../lib/roles.js';
 
 const STATUS_TONES = {
   ACTIVE: 'success',
@@ -50,6 +51,8 @@ export function OverviewPage() {
     );
   }
 
+  const canOpenPatients = canReadPatients(activeClinic.role);
+  const canOpenAppointments = canReadAppointments(activeClinic.role);
   const clinicDate = formatClinicDate(now, timeZone);
   const unavailableReason =
     activeClinic.membershipStatus !== 'ACTIVE'
@@ -138,10 +141,49 @@ export function OverviewPage() {
         <h2 id="operations-heading" className="text-section font-semibold text-text">
           Today at {activeClinic.displayName}
         </h2>
-        <EmptyState
-          title="No queue or appointment activity yet"
-          description="Queue, appointment, and patient record modules are not available in this version. When they are enabled, today's patient flow and counts will appear here from real clinic activity."
-        />
+        {canOpenPatients || canOpenAppointments ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {canOpenAppointments ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Appointments</CardTitle>
+                  <CalendarDays aria-hidden="true" className="size-5 text-brand-700" strokeWidth={1.75} />
+                </CardHeader>
+                <CardContent className="flex flex-col items-start gap-3">
+                  <p className="text-body-sm text-text-muted">
+                    Book patients into doctor availability, reschedule or cancel visits, and check patients in to
+                    issue a queue token. The day and week calendars read from recorded appointments in this clinic.
+                  </p>
+                  <Button asChild size="sm">
+                    <Link to="/app/appointments">Open appointment calendar</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+            {canOpenPatients ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Patients</CardTitle>
+                  <UserRound aria-hidden="true" className="size-5 text-brand-700" strokeWidth={1.75} />
+                </CardHeader>
+                <CardContent className="flex flex-col items-start gap-3">
+                  <p className="text-body-sm text-text-muted">
+                    Search registered patients by name, phone number, or patient code, register new patients, and
+                    open role-shaped records with visit summaries and activity timelines.
+                  </p>
+                  <Button asChild size="sm">
+                    <Link to="/app/patients">Open patient directory</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
+          </div>
+        ) : (
+          <EmptyState
+            title="No clinic work surfaces for this role yet"
+            description="Patient records and appointments are available to clinic admins, doctors, nurses, and receptionists. Lab and platform work surfaces arrive in later phases; nothing here is simulated."
+          />
+        )}
       </section>
 
       <Card>

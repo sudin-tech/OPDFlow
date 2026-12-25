@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  CalendarDays,
   ChevronDown,
   ExternalLink,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   Settings,
   ShieldCheck,
   Stethoscope,
+  UserRound,
   Users,
 } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar.jsx';
@@ -34,6 +36,7 @@ import { signOut } from '../../features/auth/auth-api.js';
 import { SESSION_ACTIVE_KEY } from '../../features/auth/navigation.js';
 import { cn } from '../../lib/cn.js';
 import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
+import { canReadAppointments, canReadPatients } from '../../lib/roles.js';
 import { resetRealtimeIdentity } from '../../lib/supabase.js';
 import { useClock } from '../../lib/use-clock.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
@@ -69,6 +72,8 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
   const role = activeClinic?.role || null;
   const canManageClinic = role === 'CLINIC_ADMIN';
   const canOpenDoctorPage = role === 'DOCTOR' || role === 'CLINIC_ADMIN';
+  const canOpenPatients = canReadPatients(role);
+  const canOpenAppointments = canReadAppointments(role);
   const isPlatformAdmin = user.platformRole === 'SUPER_ADMIN';
 
   return (
@@ -93,6 +98,22 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
               Overview
             </NavLink>
           </li>
+          {canOpenPatients ? (
+            <li>
+              <NavLink to="/app/patients" onClick={onNavigate} className={navLinkClass}>
+                <UserRound aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Patients
+              </NavLink>
+            </li>
+          ) : null}
+          {canOpenAppointments ? (
+            <li>
+              <NavLink to="/app/appointments" onClick={onNavigate} className={navLinkClass}>
+                <CalendarDays aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Appointments
+              </NavLink>
+            </li>
+          ) : null}
           {canManageClinic ? (
             <li>
               <NavLink to="/app/staff" onClick={onNavigate} className={navLinkClass}>
@@ -177,15 +198,22 @@ function AppLayoutInner() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const activeClinic = data?.activeClinic || null;
   const timeZone = activeClinic?.timezone || 'Asia/Kathmandu';
-  const pageTitle = location.pathname === '/app'
-    ? 'Overview'
-    : location.pathname.startsWith('/app/staff')
-      ? 'Staff'
-      : location.pathname.startsWith('/app/settings')
-        ? 'Clinic settings'
-        : location.pathname.startsWith('/app/doctor')
-          ? 'Doctor settings'
-          : 'Clinic';
+  const pageTitle =
+    location.pathname === '/app'
+      ? 'Overview'
+      : /^\/app\/patients\/[^/]+/.test(location.pathname)
+        ? 'Patient record'
+        : location.pathname.startsWith('/app/patients')
+          ? 'Patients'
+          : location.pathname.startsWith('/app/appointments')
+            ? 'Appointments'
+            : location.pathname.startsWith('/app/staff')
+              ? 'Staff'
+              : location.pathname.startsWith('/app/settings')
+                ? 'Clinic settings'
+                : location.pathname.startsWith('/app/doctor')
+                  ? 'Doctor settings'
+                  : 'Clinic';
 
   useDocumentTitle(pageTitle);
 

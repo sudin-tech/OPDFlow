@@ -234,9 +234,30 @@ model Clinic {
   auditLogs          AuditLog[]
   realtimeEvents     RealtimeEvent[]
   notifications      Notification[]
+  idempotencyKeys    IdempotencyKey[]
 
   @@index([status])
   @@map("clinics")
+}
+
+/// Clinic-scoped idempotency records for retry-safe mutations that create
+/// resources (patients, appointments). Rows are written inside the same tenant
+/// transaction as the business change and rolled back when it fails.
+model IdempotencyKey {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  clinicId     String   @map("clinic_id") @db.Uuid
+  scope        String
+  key          String
+  requestHash  String   @map("request_hash")
+  status       String   @default("IN_PROGRESS")
+  responseJson Json?    @map("response_json")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  clinic       Clinic   @relation(fields: [clinicId], references: [id], onDelete: Cascade)
+
+  @@unique([clinicId, scope, key])
+  @@index([clinicId, createdAt])
+  @@map("idempotency_keys")
 }
 
 model ClinicOpeningHour {
@@ -430,6 +451,7 @@ model Appointment {
   scheduledEnd   DateTime          @map("scheduled_end") @db.Timestamptz(6)
   status         AppointmentStatus @default(SCHEDULED)
   reason         String?
+  cancelReason   String?           @map("cancel_reason")
   createdById    String            @map("created_by") @db.Uuid
   checkedInAt    DateTime?         @map("checked_in_at") @db.Timestamptz(6)
   cancelledAt    DateTime?         @map("cancelled_at") @db.Timestamptz(6)

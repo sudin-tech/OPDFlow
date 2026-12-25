@@ -94,15 +94,23 @@ export async function addMembership({
   });
 }
 
-export async function createDoctorProfile({ clinicId, membershipId, specialty = 'General Practice' }) {
+export async function createDoctorProfile({
+  clinicId,
+  membershipId,
+  specialty = 'General Practice',
+  registrationNumber = `TEST-${crypto.randomUUID().slice(0, 8)}`,
+  consultationMinutes = 15,
+  isAcceptingQueue = true,
+}) {
   return prisma.doctorProfile.create({
     data: {
       id: crypto.randomUUID(),
       clinicId,
       membershipId,
       specialty,
-      registrationNumber: `TEST-${crypto.randomUUID().slice(0, 8)}`,
-      consultationMinutes: 15,
+      registrationNumber,
+      consultationMinutes,
+      isAcceptingQueue,
     },
   });
 }
@@ -232,6 +240,42 @@ export async function createQueueEntry({
       counterDate,
       waitingSince,
       version,
+    },
+  });
+}
+
+export async function createDepartment({ clinicId, name, code, description = null, isActive = true }) {
+  return prisma.department.create({
+    data: {
+      id: crypto.randomUUID(),
+      clinicId,
+      name,
+      code,
+      description,
+      isActive,
+    },
+  });
+}
+
+export async function createService({
+  clinicId,
+  departmentId = null,
+  name,
+  code,
+  defaultDurationMinutes = 30,
+  price = null,
+  isActive = true,
+}) {
+  return prisma.service.create({
+    data: {
+      id: crypto.randomUUID(),
+      clinicId,
+      departmentId,
+      name,
+      code,
+      defaultDurationMinutes,
+      price,
+      isActive,
     },
   });
 }

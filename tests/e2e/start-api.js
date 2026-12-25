@@ -32,7 +32,11 @@ const { generateOpaqueToken } = await import('../../server/lib/tokens.js');
 const {
   addMembership,
   createClinic,
+  createDepartment,
+  createDoctorAvailability,
+  createDoctorProfile,
   createInvitation,
+  createService,
   createUser,
   resetDatabase,
   setActiveClinic,
@@ -165,12 +169,77 @@ await createInvitation({
   token: mismatchToken,
 });
 
+// Phase 5 fixtures: a doctor with all-week availability for appointment E2E
+// tests, a standalone receptionist, and one active service for duration tests.
+const panelDoctorUser = await createUser({
+  email: 'doctor@e2e.opdflow.local',
+  name: 'E2E Panel Doctor',
+  password: E2E_PASSWORD,
+});
+const panelDoctorMembership = await addMembership({
+  userId: panelDoctorUser.id,
+  clinicId: clinicA.id,
+  role: 'DOCTOR',
+  title: 'General Physician',
+  displayName: 'E2E Panel Doctor',
+  isPrimary: true,
+});
+const panelDoctorProfile = await createDoctorProfile({
+  clinicId: clinicA.id,
+  membershipId: panelDoctorMembership.id,
+  specialty: 'General Practice',
+  registrationNumber: 'NMC-E2E-PANEL',
+  consultationMinutes: 15,
+});
+for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek += 1) {
+  await createDoctorAvailability({
+    clinicId: clinicA.id,
+    doctorId: panelDoctorProfile.id,
+    dayOfWeek,
+    startTime: new Date('1970-01-01T09:00:00.000Z'),
+    endTime: new Date('1970-01-01T13:00:00.000Z'),
+    slotMinutes: 15,
+  });
+}
+await setActiveClinic(panelDoctorUser.id, clinicA.id);
+
+const receptionUser = await createUser({
+  email: 'reception@e2e.opdflow.local',
+  name: 'E2E Reception',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: receptionUser.id,
+  clinicId: clinicA.id,
+  role: 'RECEPTIONIST',
+  title: 'Front desk',
+  displayName: 'E2E Reception',
+  isPrimary: true,
+});
+await setActiveClinic(receptionUser.id, clinicA.id);
+
+const generalMedicine = await createDepartment({
+  clinicId: clinicA.id,
+  name: 'General Medicine',
+  code: 'GENMED',
+});
+await createService({
+  clinicId: clinicA.id,
+  departmentId: generalMedicine.id,
+  name: 'General consultation',
+  code: 'GENCONS',
+  defaultDurationMinutes: 30,
+  price: '500.00',
+});
+
 const fixtures = {
   password: E2E_PASSWORD,
   clinicA: { id: clinicA.id, slug: clinicA.slug, displayName: clinicA.displayName },
   clinicB: { id: clinicB.id, slug: clinicB.slug, displayName: clinicB.displayName },
   platformAdmin: { email: 'platform@e2e.opdflow.local', name: 'E2E Platform Admin' },
   admin: { email: 'admin@e2e.opdflow.local', name: 'E2E Admin' },
+  panelDoctor: { email: 'doctor@e2e.opdflow.local', name: 'E2E Panel Doctor' },
+  reception: { email: 'reception@e2e.opdflow.local', name: 'E2E Reception' },
   switcher: { email: 'switcher@e2e.opdflow.local', name: 'E2E Switcher' },
   resetUser: { email: 'reset@e2e.opdflow.local', name: 'Reset Nurse' },
   suspendedUser: { email: 'suspended@e2e.opdflow.local', name: 'Suspended Nurse' },

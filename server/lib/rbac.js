@@ -48,6 +48,7 @@ export const CAPABILITY_ROLES = Object.freeze({
   // Patients.
   'patients.read': Object.freeze([CA, DR, RN, RC]),
   'patients.write': Object.freeze([CA, RN, RC]),
+  'patients.timeline': Object.freeze([CA, DR, RN]),
 
   // Clinical records: doctors and nurses only (nurse writes are vitals/triage).
   'clinical.read': Object.freeze([DR, RN]),
@@ -57,6 +58,7 @@ export const CAPABILITY_ROLES = Object.freeze({
   'appointments.read': Object.freeze([CA, DR, RN, RC]),
   'appointments.manage': Object.freeze([CA, RN, RC]),
   'appointments.doctorUpdate': Object.freeze([DR]),
+  'doctor.directory.read': Object.freeze([CA, DR, RN, RC]),
 
   // Queue and allocation.
   'queue.read': Object.freeze([CA, DR, RN, RC]),

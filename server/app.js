@@ -19,6 +19,8 @@ import { platformRouter } from './modules/platform/platform.routes.js';
 import { clinicRouter } from './modules/clinic/clinic.routes.js';
 import { staffRouter } from './modules/staff/staff.routes.js';
 import { doctorRouter } from './modules/doctor/doctor.routes.js';
+import { patientsRouter } from './modules/patients/patients.routes.js';
+import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
 import { getStorage } from './lib/storage/index.js';
 
 export function createApp() {
@@ -58,6 +60,8 @@ export function createApp() {
   apiRouter.use(clinicRouter);
   apiRouter.use(staffRouter);
   apiRouter.use(doctorRouter);
+  apiRouter.use(patientsRouter);
+  apiRouter.use(appointmentsRouter);
   app.use('/api', apiRouter);
 
   app.use(notFoundHandler);
