@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AlertTriangle, CalendarDays, ExternalLink, MonitorPlay, UserRound } from 'lucide-react';
+import { AlertTriangle, CalendarDays, ExternalLink, ListOrdered, MonitorPlay, UserRound } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
@@ -8,7 +8,7 @@ import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { useMe } from '../../features/auth/use-me.js';
 import { useClock } from '../../lib/use-clock.js';
 import { clinicStatusLabel, formatClinicDate, roleLabel } from '../../lib/format.js';
-import { canReadAppointments, canReadPatients } from '../../lib/roles.js';
+import { canReadAppointments, canReadPatients, canReadQueue } from '../../lib/roles.js';
 
 const STATUS_TONES = {
   ACTIVE: 'success',
@@ -53,6 +53,7 @@ export function OverviewPage() {
 
   const canOpenPatients = canReadPatients(activeClinic.role);
   const canOpenAppointments = canReadAppointments(activeClinic.role);
+  const canOpenQueue = canReadQueue(activeClinic.role);
   const clinicDate = formatClinicDate(now, timeZone);
   const unavailableReason =
     activeClinic.membershipStatus !== 'ACTIVE'
@@ -141,8 +142,26 @@ export function OverviewPage() {
         <h2 id="operations-heading" className="text-section font-semibold text-text">
           Today at {activeClinic.displayName}
         </h2>
-        {canOpenPatients || canOpenAppointments ? (
-          <div className="grid gap-4 md:grid-cols-2">
+        {canOpenPatients || canOpenAppointments || canOpenQueue ? (
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            {canOpenQueue ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>Queue</CardTitle>
+                  <ListOrdered aria-hidden="true" className="size-5 text-brand-700" strokeWidth={1.75} />
+                </CardHeader>
+                <CardContent className="flex flex-col items-start gap-3">
+                  <p className="text-body-sm text-text-muted">
+                    Run today&apos;s OPD queue in score order: add walk-ins, call and start patients, assign or
+                    override a doctor with a recorded reason, skip and re-enter patients with their wait credit,
+                    and review the waiting-time estimate from completed consultations.
+                  </p>
+                  <Button asChild size="sm">
+                    <Link to="/app/queue">Open queue board</Link>
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : null}
             {canOpenAppointments ? (
               <Card>
                 <CardHeader>
@@ -181,7 +200,7 @@ export function OverviewPage() {
         ) : (
           <EmptyState
             title="No clinic work surfaces for this role yet"
-            description="Patient records and appointments are available to clinic admins, doctors, nurses, and receptionists. Lab and platform work surfaces arrive in later phases; nothing here is simulated."
+            description="Patient records, appointments, and the queue are available to clinic admins, doctors, nurses, and receptionists. Lab and platform work surfaces arrive in later phases; nothing here is simulated."
           />
         )}
       </section>

@@ -91,7 +91,7 @@ Constraints/indexes: unique `(user_id, clinic_id)`, index `(clinic_id, status)`,
 
 ### `doctor_profiles`
 
-`id`, `clinic_id`, `membership_id` unique FK (`role` must be `DOCTOR`; enforce in service), `specialty`, `registration_number` nullable (not in realtime payloads), `consultation_minutes` int default 15 (check > 0), `is_accepting_queue` boolean default true, timestamps.
+`id`, `clinic_id`, `membership_id` unique FK (`role` must be `DOCTOR`; enforce in service), `specialty`, `registration_number` nullable (not in realtime payloads), `consultation_minutes` int default 15 (check > 0), `is_accepting_queue` boolean default true, `department_id` uuid nullable FK `departments` (`ON DELETE SET NULL`, added in Phase 6 migration; `NULL` means eligible for any department/service, otherwise allocation requires the visit department to match), timestamps. Index `(clinic_id, department_id)`.
 
 ### `doctor_availability`
 
@@ -201,22 +201,29 @@ Constraints/indexes:
 | `assigned_doctor_id` | uuid nullable FK `doctor_profiles` | Current allocation |
 | `consultation_id` | uuid nullable | Set when consultation exists (FK added later or via relation) |
 | `called_at`, `started_at`, `ended_at`, `skipped_at`, `completed_at`, `cancelled_at` | timestamptz nullable | |
+| `cancel_reason` | text nullable | Added in Phase 6 migration; check `char_length <= 500`; required by the cancel route |
 | `created_by` | uuid FK `auth_users` | |
 | `version` | int default 1 | |
 | timestamps | | |
 
 Constraints/indexes:
-- Partial unique index: one active (`WAITING`, `CALLED`, `IN_CONSULTATION`) queue entry per appointment where `appointment_id IS NOT NULL`. Also a service rule prevents duplicate active entries for the same patient/clinic unless explicitly re-entered; a partial index can enforce one active entry per `(clinic_id, patient_id)` where active.
+- Partial unique index `queue_entries_one_active_per_patient`: one active (`WAITING`, `CALLED`, `IN_CONSULTATION`) queue entry per `(clinic_id, patient_id)`, mapped to 409 `PATIENT_ALREADY_IN_QUEUE` by the API.
+- Partial unique index `queue_entries_one_active_per_appointment`: one active queue entry per appointment where `appointment_id IS NOT NULL`, mapped to 409 `APPOINTMENT_ALREADY_CHECKED_IN`.
+- Unique `(clinic_id, counter_date, token_number)` issued atomically from `queue_counters`.
 - Index `(clinic_id, counter_date, status)`, `(clinic_id, assigned_doctor_id, status)`, `(clinic_id, priority, waiting_since)`.
-- Queue entries are in the realtime publication. The score is computed from `priority`, `waiting_since`, `carried_wait_seconds`, and current time rather than stored as a mutable countdown; optional cached `effective_score` may be stored for query convenience but is always recomputed in the service order test.
+- RLS UPDATE policy (Phase 6 migration `20261225090000_phase6_queue_engine`): admins/nurses/receptionists keep full update; a `DOCTOR` may lock/update rows in the clinic that are unassigned or already assigned to `app.jwt_doctor_id()`, and the resulting row must be assigned to that doctor (database `WITH CHECK`), backing self-claim while keeping doctor isolation. Writes still require the restrictive `app.is_api_transaction()` guard.
+- Queue entries are in the realtime publication. The score is computed from `priority`, `waiting_since`, `carried_wait_seconds`, and current time at read time rather than stored as a mutable countdown.
 
 ### `doctor_allocations`
 
-`id`, `clinic_id`, `queue_entry_id`, `doctor_id`, `method` enum `AUTO|MANUAL`, `load_score` numeric, `explanation` jsonb (weights, candidate list, counts, chosen reason), `override_reason` text nullable (required when MANUAL), `allocated_by` uuid nullable (`NULL` for AUTO), `allocated_at`, `released_at` nullable, timestamps. Index `(clinic_id, queue_entry_id)`, `(clinic_id, doctor_id, allocated_at)`. Immutable history: releasing/creating an allocation inserts a new row or sets `released_at`; never overwrite an existing explanation.
+`id`, `clinic_id`, `queue_entry_id`, `doctor_id`, `method` enum `AUTO|MANUAL`, `load_score` numeric, `explanation` jsonb (weights, candidate eligibility/reasons, counts, chosen doctor, decision, note), `override_reason` text nullable, `allocated_by` uuid nullable (`NULL` for AUTO), `allocated_at`, `released_at` nullable, timestamps. Index `(clinic_id, queue_entry_id)`, `(clinic_id, doctor_id, allocated_at)`. Phase 6 migration adds:
+- Partial unique index `doctor_allocations_one_active_per_entry` on `(queue_entry_id) WHERE released_at IS NULL` (at most one unreleased allocation per entry; reallocation releases the previous row before inserting history).
+- Check constraint `doctor_allocations_manual_reason`: `method <> 'MANUAL' OR (override_reason IS NOT NULL AND length(btrim(override_reason)) > 0)`.
+Immutable history: releasing/creating an allocation inserts a new row or sets `released_at`; never overwrite an existing explanation. Allocation is allowed only for `WAITING`/`CALLED` entries; completing, skipping, or cancelling releases the active allocation.
 
 ### `queue_events` (append-only)
 
-`id`, `clinic_id`, `queue_entry_id`, `type` (e.g. `created`, `called`, `skipped`, `reentered`, `started`, `completed`, `cancelled`, `priority_changed`, `manual_allocated`), `from_status`, `to_status`, `actor_user_id` nullable, `metadata` jsonb (IDs/reasons only, no PHI), `created_at`. No updates/deletes by application. Index `(clinic_id, created_at)`, `(clinic_id, queue_entry_id, created_at)`.
+`id`, `clinic_id`, `queue_entry_id`, `type` (`created`, `allocated`, `allocation_skipped`, `called`, `started`, `completed`, `skipped`, `cancelled`, `priority_changed`, `reentered`, `reentry_linked`), `from_status`, `to_status`, `actor_user_id` nullable, `metadata` jsonb (IDs, token numbers, reason codes, priorities, carried seconds, before/after states - no patient names/phones/clinical text), `created_at`. No updates/deletes by application. Index `(clinic_id, created_at)`, `(clinic_id, queue_entry_id, created_at)`.
 
 ## 6. Clinical records, prescriptions, and lab
 
@@ -267,7 +274,7 @@ Not a PHI-bearing table. Platform aggregates are computed on demand with SQL `CO
 
 - Enable RLS on every public table. Revoke all default privileges from `anon`, `authenticated`; grant only what the policies below require.
 - Tenant tables (clinics and everything with `clinic_id`): policies use `auth.jwt()` claims (`clinic_id`, `app_role`, `sub`) and the same role rules as the API. Clinic-scoped data is only visible when `clinic_id = (auth.jwt() ->> 'clinic_id')::uuid` and the role is permitted. `SUPER_ADMIN` tokens have `clinic_id = null` and cannot read clinic tables; platform queries use the service path and select aggregates only.
-- Realtime publication tables: `SELECT` granted to `authenticated` for `appointments`, `queue_entries`, `doctor_availability` with the policies in `docs/REALTIME.md` section 3.3. Writes to these tables through `authenticated` require the transaction-local `app.api_transaction` flag (`app.is_api_transaction()`) set only by `withTenant()`.
+- Realtime publication tables: `SELECT` granted to `authenticated` for `appointments`, `queue_entries`, `doctor_availability` with the policies in `docs/REALTIME.md` section 3.3. Writes to these tables through `authenticated` require the transaction-local `app.api_transaction` flag (`app.is_api_transaction()`) set only by `withTenant()`. Queue update policy lets doctors update only unassigned or own entries and requires the result to be assigned to their own doctor profile (Phase 6 migration).
 - Tenant tables used by the API receive DML grants for `authenticated` because `withTenant()` runs as that role, but restrictive `*_api_transaction_guard` policies reject reads and writes unless `app.is_api_transaction()` is true. A browser JWT alone cannot read or write them through PostgREST.
 - `realtime.messages`: policies via `app.can_access_topic(realtime.topic())`; presence-only insert; no client broadcast insert.
 - Auth tables (`auth_*`), `user_preferences`, `notifications`, `document_share_accesses`, and service-only tables: no privileges for `anon`/`authenticated`. `realtime_events` receives `INSERT` only and `queue_events` receives `SELECT, INSERT`; both remain behind the API transaction guard.

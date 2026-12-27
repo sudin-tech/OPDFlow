@@ -43,6 +43,7 @@ describe('migrations from a clean local database', () => {
         '20261220090100_security_baseline',
         '20261220090200_api_transaction_guard',
         '20261224090000_phase5_patients_appointments',
+        '20261225090000_phase6_queue_engine',
       ]);
 
       const tables = await client.query(`

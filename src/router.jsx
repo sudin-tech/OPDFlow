@@ -29,6 +29,9 @@ const PatientDetailPage = lazy(() =>
 const AppointmentsPage = lazy(() =>
   import('./pages/app/AppointmentsPage.jsx').then((module) => ({ default: module.AppointmentsPage })),
 );
+const QueuePage = lazy(() =>
+  import('./pages/app/QueuePage.jsx').then((module) => ({ default: module.QueuePage })),
+);
 const SettingsPage = lazy(() =>
   import('./pages/app/SettingsPage.jsx').then((module) => ({ default: module.SettingsPage })),
 );
@@ -72,6 +75,7 @@ export const router = createBrowserRouter([
       { path: 'patients', element: loaded(<PatientsPage />) },
       { path: 'patients/:id', element: loaded(<PatientDetailPage />) },
       { path: 'appointments', element: loaded(<AppointmentsPage />) },
+      { path: 'queue', element: loaded(<QueuePage />) },
       { path: 'staff', element: loaded(<StaffPage />) },
       { path: 'settings', element: loaded(<SettingsPage />) },
       { path: 'doctor', element: loaded(<DoctorPage />) },

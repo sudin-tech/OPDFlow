@@ -1,5 +1,5 @@
 /**
- * Client-side mirrors of the server capability matrix for Phase 5 surfaces.
+ * Client-side mirrors of the server capability matrix for clinic surfaces.
  * These shape navigation and controls only. The API always re-checks the
  * clinic membership and role on every request.
  */
@@ -9,6 +9,13 @@ const PATIENT_WRITE_ROLES = new Set(['CLINIC_ADMIN', 'NURSE', 'RECEPTIONIST']);
 const PATIENT_CLINICAL_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE']);
 const APPOINTMENT_READ_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST']);
 const APPOINTMENT_MANAGE_ROLES = new Set(['CLINIC_ADMIN', 'NURSE', 'RECEPTIONIST']);
+const QUEUE_READ_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST']);
+const QUEUE_MANAGE_ROLES = new Set(['CLINIC_ADMIN', 'NURSE', 'RECEPTIONIST']);
+const QUEUE_CALL_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST']);
+const QUEUE_START_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE']);
+const QUEUE_COMPLETE_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE']);
+const QUEUE_PRIORITY_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST']);
+const QUEUE_ALLOCATE_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST']);
 
 export function canReadPatients(role) {
   return PATIENT_READ_ROLES.has(role);
@@ -36,6 +43,34 @@ export function canReadAppointments(role) {
 
 export function canManageAppointments(role) {
   return APPOINTMENT_MANAGE_ROLES.has(role);
+}
+
+export function canReadQueue(role) {
+  return QUEUE_READ_ROLES.has(role);
+}
+
+export function canManageQueue(role) {
+  return QUEUE_MANAGE_ROLES.has(role);
+}
+
+export function canCallQueue(role) {
+  return QUEUE_CALL_ROLES.has(role);
+}
+
+export function canStartQueue(role) {
+  return QUEUE_START_ROLES.has(role);
+}
+
+export function canCompleteQueue(role) {
+  return QUEUE_COMPLETE_ROLES.has(role);
+}
+
+export function canChangeQueuePriority(role) {
+  return QUEUE_PRIORITY_ROLES.has(role);
+}
+
+export function canAllocateQueue(role) {
+  return QUEUE_ALLOCATE_ROLES.has(role);
 }
 
 export function isDoctorRole(role) {

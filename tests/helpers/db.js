@@ -99,6 +99,7 @@ export async function createDoctorProfile({
   membershipId,
   specialty = 'General Practice',
   registrationNumber = `TEST-${crypto.randomUUID().slice(0, 8)}`,
+  departmentId = null,
   consultationMinutes = 15,
   isAcceptingQueue = true,
 }) {
@@ -109,6 +110,7 @@ export async function createDoctorProfile({
       membershipId,
       specialty,
       registrationNumber,
+      departmentId,
       consultationMinutes,
       isAcceptingQueue,
     },

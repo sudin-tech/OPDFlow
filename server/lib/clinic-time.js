@@ -124,6 +124,12 @@ export function clinicLocalDateTimeToUtc(dateKey, timeText, timeZone = 'Asia/Kat
   return new Date(guess);
 }
 
+/** Clinic-local minutes since midnight (0..1439) for an instant. */
+export function clinicLocalMinutes(timeZone = 'Asia/Kathmandu', date = new Date()) {
+  const parts = zonedParts(date, timeZone);
+  return parts.hour * 60 + parts.minute;
+}
+
 /** UTC [start, end) boundaries for a clinic-local calendar day. */
 export function clinicDayRangeUtc(dateKey, timeZone = 'Asia/Kathmandu') {
   const start = clinicLocalDateTimeToUtc(dateKey, '00:00', timeZone);

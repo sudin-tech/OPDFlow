@@ -43,6 +43,11 @@ export function gone(code = 'GONE', message = 'This resource is no longer availa
   return new AppError(410, code, message);
 }
 
+/** Domain rule violation where the request is well-formed but not allowed in the current state. */
+export function unprocessable(code = 'UNPROCESSABLE', message = 'The request cannot be completed in the current state.', details) {
+  return new AppError(422, code, message, details);
+}
+
 export function rateLimited(retryAfterSeconds) {
   const error = new AppError(429, 'RATE_LIMITED', 'Too many requests. Please wait and try again.');
   error.retryAfterSeconds = retryAfterSeconds;

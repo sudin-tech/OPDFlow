@@ -4,7 +4,7 @@
 
 OPDFlow is a multi-clinic outpatient department (OPD) management and digital health records platform designed for Nepal. It handles patient flow from appointment and check-in through priority queueing, doctor allocation, consultation records, documents, lab coordination, and real-data operational analytics.
 
-> Current status: **Phase 5 patients, appointments, availability slots, day/week calendar, and check-in implemented locally** — local lint, unit/integration tests (28 files / 234 tests), build, and E2E (21 Playwright tests) pass on 2026-12-24/25. Hosted realtime gates G1 and G2 pass on Supabase, G3 passes on local PostgreSQL 17 + test shim, while G4 remains Blocked pending a Vercel preview deployment; R2 credentials are unverified so local storage is used. Phase 5 is committed locally on `main` and not pushed yet. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Current status: **Phase 6 queue engine, doctor allocation, waiting-time estimates, realtime registry, and live queue UI implemented locally** — local lint, unit/integration tests (33 files / 284 tests), build, and E2E (25 Playwright tests) pass on 2026-12-27. Local E2E verifies the polling fallback and conflict refresh; hosted realtime gates G1 and G2 pass on Supabase, G3 passes on local PostgreSQL 17 + test shim, while G4 remains Blocked pending a Vercel preview deployment and hosted live queue delivery still needs a hosted-environment check. R2 credentials are unverified so local storage is used. Phase 6 is committed locally on `main` and not pushed yet. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Academic and product context
 

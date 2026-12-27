@@ -4,6 +4,7 @@ import { clinicDateKey, clinicDateToUtcDate } from '../../lib/clinic-time.js';
 import { notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { enforceRateLimit } from '../../lib/rate-limit.js';
+import { compareQueueEntries } from '../../lib/queue-engine.js';
 import { parseWithSchema } from '../../lib/validation.js';
 
 export const publicRouter = Router();
@@ -18,15 +19,6 @@ const displaySlugSchema = z
   .min(1, 'A clinic display address is required.')
   .max(80, 'The clinic display address is too long.')
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'The clinic display address is not valid.');
-
-const PRIORITY_BASE = { EMERGENCY: 240, HIGH: 120, NORMAL: 0 };
-
-function queueScore(entry, now) {
-  const waitedSeconds =
-    Math.max(0, Math.floor((now.getTime() - entry.waitingSince.getTime()) / 1000)) +
-    (entry.carriedWaitSeconds || 0);
-  return PRIORITY_BASE[entry.priority] + Math.min(waitedSeconds / 60, 120);
-}
 
 function displayDoctorLabel(assignedDoctor) {
   return assignedDoctor?.membership?.displayName || null;
@@ -52,6 +44,7 @@ publicRouter.get('/public/display/:slug', async (req, res) => {
   const dateKey = clinicDateKey(clinic.timezone, now);
   const counterDate = clinicDateToUtcDate(dateKey);
   const displaySelect = {
+    id: true,
     tokenNumber: true,
     status: true,
     priority: true,
@@ -83,16 +76,9 @@ publicRouter.get('/public/display/:slug', async (req, res) => {
     }),
   ]);
 
-  const upcomingRows = waitingRows
-    .map((entry) => ({ entry, score: queueScore(entry, now) }))
-    .sort(
-      (left, right) =>
-        right.score - left.score ||
-        left.entry.waitingSince.getTime() - right.entry.waitingSince.getTime() ||
-        left.entry.tokenNumber - right.entry.tokenNumber,
-    )
-    .slice(0, DISPLAY_UPCOMING_LIMIT)
-    .map(({ entry }) => entry);
+  const upcomingRows = [...waitingRows]
+    .sort((left, right) => compareQueueEntries(left, right, now))
+    .slice(0, DISPLAY_UPCOMING_LIMIT);
 
   res.json({
     clinic: {
