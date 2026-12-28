@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../components/ui/Button.jsx';
-import { Card, CardContent } from '../../components/ui/Card.jsx';
+import { Card } from '../../components/ui/Card.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { Input } from '../../components/ui/Input.jsx';
@@ -194,21 +194,13 @@ function AppointmentsBoard({ activeClinic, role }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Appointments"
-        context={`${activeClinic.displayName} | ${
-          role === 'DOCTOR' ? 'Your booked appointments' : 'Day and week calendar'
-        }`}
+        context={role === 'DOCTOR' ? 'Your booked appointments' : 'Day and week calendar'}
         actions={
-          canManage ? (
-            <Button onClick={() => setBookingOpen(true)}>
-              <Plus aria-hidden="true" className="size-4" />
-              Book appointment
-            </Button>
-          ) : null
+          canManage ? <Button onClick={() => setBookingOpen(true)}>Book appointment</Button> : null
         }
       />
 
-      <Card>
-        <CardContent className="flex flex-col gap-4">
+      <section aria-label="Appointment filters" className="flex flex-col gap-4">
           <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
             <div className="flex flex-col gap-1.5">
               <span className="text-label font-semibold text-text-muted" id="appointments-view-label">
@@ -248,24 +240,6 @@ function AppointmentsBoard({ activeClinic, role }) {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-end gap-2">
-              <Button variant="secondary" onClick={() => shiftPeriod(-1)} aria-label={`Previous ${view}`}>
-                <ChevronLeft aria-hidden="true" className="size-4" />
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => setDateKey(todayKey)}
-                disabled={dateKey === todayKey}
-              >
-                Today
-              </Button>
-              <Button variant="secondary" onClick={() => shiftPeriod(1)} aria-label={`Next ${view}`}>
-                Next
-                <ChevronRight aria-hidden="true" className="size-4" />
-              </Button>
-            </div>
-
             <div className="flex flex-col gap-1.5">
               <ToolbarLabel htmlFor="appointments-date">
                 {view === 'day' ? 'Date' : 'Week containing'}
@@ -282,8 +256,28 @@ function AppointmentsBoard({ activeClinic, role }) {
               />
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="secondary" onClick={() => shiftPeriod(-1)} aria-label={`Previous ${view}`}>
+                <ChevronLeft aria-hidden="true" className="size-4" />
+                Previous
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => setDateKey(todayKey)}
+                disabled={dateKey === todayKey}
+              >
+                Today
+              </Button>
+              <Button variant="secondary" onClick={() => shiftPeriod(1)} aria-label={`Next ${view}`}>
+                Next
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
             {canManage ? (
-              <div className="flex flex-col gap-1.5">
+              <div className="flex w-full flex-col gap-1.5 sm:w-auto">
                 <ToolbarLabel htmlFor="appointments-doctor">Doctor</ToolbarLabel>
                 <NativeSelect
                   id="appointments-doctor"
@@ -306,7 +300,7 @@ function AppointmentsBoard({ activeClinic, role }) {
               </div>
             ) : null}
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex w-full flex-col gap-1.5 sm:w-auto">
               <ToolbarLabel htmlFor="appointments-status">Status</ToolbarLabel>
               <NativeSelect
                 id="appointments-status"
@@ -356,8 +350,7 @@ function AppointmentsBoard({ activeClinic, role }) {
               Staff before booking appointments.
             </p>
           ) : null}
-        </CardContent>
-      </Card>
+      </section>
 
       <section aria-labelledby="appointments-range-heading" className="flex flex-col gap-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -398,6 +391,7 @@ function AppointmentsBoard({ activeClinic, role }) {
           />
         ) : appointments.length === 0 ? (
           <EmptyState
+            variant="plain"
             title={filtersActive ? 'No appointments match these filters' : 'No appointments booked'}
             description={
               filtersActive
@@ -418,11 +412,6 @@ function AppointmentsBoard({ activeClinic, role }) {
               filtersActive ? (
                 <Button variant="secondary" onClick={clearFilters}>
                   Clear filters
-                </Button>
-              ) : canManage ? (
-                <Button onClick={() => setBookingOpen(true)}>
-                  <Plus aria-hidden="true" className="size-4" />
-                  Book appointment
                 </Button>
               ) : null
             }
@@ -548,10 +537,7 @@ export function AppointmentsPage() {
   if (role === 'DOCTOR' && !activeClinic.doctorId) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader
-          title="Appointments"
-          context={`${activeClinic.displayName} | Doctor calendar`}
-        />
+        <PageHeader title="Appointments" context="Doctor calendar" />
         <EmptyState
           title="No doctor profile is attached to your membership"
           description="Your clinic membership does not have a doctor profile yet, so your appointment calendar cannot be resolved. Ask a clinic administrator to update your role to Doctor, or re-accept an invitation with the Doctor role."

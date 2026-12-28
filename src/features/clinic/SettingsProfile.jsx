@@ -1,7 +1,7 @@
 // unmistakable-disable-file UNM-29: Field renders the Label htmlFor and clones id onto each child input.
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ImagePlus, RefreshCw } from 'lucide-react';
+import { ImagePlus } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
@@ -174,7 +174,7 @@ function SettingsProfileEditor({ clinic, settingsKey, onRefresh, refreshing }) {
           <Badge tone={STATUS_TONES[clinic.status] || 'neutral'}>{clinicStatusLabel(clinic.status)}</Badge>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
-          <dl className="grid gap-x-8 gap-y-3 rounded-lg border border-border bg-surface-muted px-4 py-3 sm:grid-cols-2">
+          <dl className="grid gap-x-8 gap-y-2 border-y border-border py-3 sm:grid-cols-2">
             <div className="min-w-0">
               <dt className="text-label font-semibold text-text-muted">Clinic slug</dt>
               <dd className="tabular mt-0.5 break-all text-body-sm font-medium text-text">{clinic.slug}</dd>
@@ -270,7 +270,6 @@ function SettingsProfileEditor({ clinic, settingsKey, onRefresh, refreshing }) {
             onClick={onRefresh}
             loading={refreshing}
           >
-            <RefreshCw aria-hidden="true" className="size-4" />
             Refresh preview
           </Button>
         </CardHeader>

@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '../../components/ui/Button.jsx';
-import { BrandMark } from '../../components/ui/BrandMark.jsx';
+import { Logo } from '../../components/ui/Logo.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { Spinner } from '../../components/ui/Spinner.jsx';
 import { ME_QUERY_KEY, useMe } from './use-me.js';
@@ -45,7 +45,7 @@ export function RequireSession({ children }) {
   if (me.isPending) {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-bg px-4" role="status" aria-live="polite">
-        <BrandMark />
+        <Logo />
         <span className="flex items-center gap-2 text-body-sm text-text-muted">
           <Spinner size="sm" />
           Checking your session…
@@ -64,7 +64,7 @@ export function RequireSession({ children }) {
       return (
         <main id="main-content" className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
           <div className="w-full max-w-[400px] rounded-xl border border-border bg-surface p-6 text-center sm:p-7">
-            <BrandMark className="justify-center" />
+            <Logo className="mx-auto" />
             <h1 className="mt-6 text-title font-semibold text-text">Sign in to continue</h1>
             <p className="mt-2 text-body-sm text-text-muted">
               The clinic shell needs an active staff session. Sign in with the account your clinic administrator
@@ -89,7 +89,7 @@ export function RequireSession({ children }) {
     return (
       <main id="main-content" className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
         <div className="w-full max-w-[520px]">
-          <BrandMark />
+          <Logo />
           <div className="mt-6">
             <ErrorState
               title="Could not load your session"

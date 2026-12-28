@@ -29,10 +29,7 @@ export function PatientsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Patients"
-        context={`${activeClinic.displayName} | Search, register, and open patient records`}
-      />
+      <PageHeader title="Patients" context="Search, register, and open patient records" />
       <PatientsDirectory
         key={activeClinic.id}
         clinicId={activeClinic.id}

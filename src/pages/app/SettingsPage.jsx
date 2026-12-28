@@ -40,10 +40,7 @@ export function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader
-        title="Clinic settings"
-        context={`${activeClinic.displayName} · updates are recorded in the clinic audit log`}
-      />
+      <PageHeader title="Clinic settings" context={activeClinic.displayName} />
       <Tabs value={tab} onValueChange={handleTabChange}>
         <TabsList aria-label="Clinic settings sections">
           <TabsTrigger value="profile">Profile and logo</TabsTrigger>
@@ -52,16 +49,16 @@ export function SettingsPage() {
           <TabsTrigger value="services">Services</TabsTrigger>
           <TabsTrigger value="audit">Audit log</TabsTrigger>
         </TabsList>
-        <TabsContent value="profile">
+        <TabsContent value="profile" className="max-w-4xl">
           <SettingsProfile clinicId={activeClinic.id} />
         </TabsContent>
-        <TabsContent value="hours">
+        <TabsContent value="hours" className="max-w-4xl">
           <SettingsHours clinicId={activeClinic.id} />
         </TabsContent>
-        <TabsContent value="departments">
+        <TabsContent value="departments" className="max-w-4xl">
           <SettingsDepartments clinicId={activeClinic.id} />
         </TabsContent>
-        <TabsContent value="services">
+        <TabsContent value="services" className="max-w-4xl">
           <SettingsServices clinicId={activeClinic.id} currency={activeClinic.currency} />
         </TabsContent>
         <TabsContent value="audit">

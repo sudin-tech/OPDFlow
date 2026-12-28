@@ -1,10 +1,10 @@
 import { useDeferredValue, useState } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Plus, Search, UserRound } from 'lucide-react';
+import { Search } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
+import { Card } from '../../components/ui/Card.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { Input } from '../../components/ui/Input.jsx';
@@ -73,7 +73,7 @@ function PatientSummaryCards({ patients, timeZone }) {
         </ul>
       </Card>
 
-      <div className="hidden md:block">
+      <Card className="hidden overflow-hidden md:block">
         <Table caption="Registered patients">
           <TableHead>
             <TableRow>
@@ -123,7 +123,7 @@ function PatientSummaryCards({ patients, timeZone }) {
             ))}
           </TableBody>
         </Table>
-      </div>
+      </Card>
     </>
   );
 }
@@ -151,66 +151,50 @@ export function PatientsDirectory({ clinicId, timeZone, role, todayKey }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Patient directory</CardTitle>
-          <span className="tabular text-label text-text-muted">
-            {query.data ? `${patients.length} shown` : 'Search or browse'}
-          </span>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="w-full sm:max-w-md">
-              <label
-                htmlFor="patient-directory-search"
-                className="text-label font-semibold text-text-muted"
-              >
-                Search patients
-              </label>
-              <div className="relative mt-1.5">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
-                  strokeWidth={1.75}
-                />
-                <Input
-                  id="patient-directory-search"
-                  type="search"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Name, phone number, or patient code"
-                  className="pl-9"
-                  maxLength={120}
-                  autoComplete="off"
-                  aria-describedby="patient-directory-search-help"
-                />
-              </div>
-              <p id="patient-directory-search-help" className="mt-1.5 text-label text-text-muted">
-                Results update as you type and match patient name, phone number, or patient code.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-              {search ? (
-                <Button variant="secondary" onClick={() => setSearch('')}>
-                  Clear search
-                </Button>
-              ) : null}
-              {canRegister ? (
-                <Button onClick={() => setRegisterOpen(true)}>
-                  <Plus aria-hidden="true" className="size-4" />
-                  Register patient
-                </Button>
-              ) : null}
+      <section aria-label="Patient search" className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="w-full sm:max-w-md">
+            <label
+              htmlFor="patient-directory-search"
+              className="text-label font-semibold text-text-muted"
+            >
+              Search patients
+            </label>
+            <div className="relative mt-1.5">
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
+                strokeWidth={1.75}
+              />
+              <Input
+                id="patient-directory-search"
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Name, phone, or patient code"
+                className="pl-9"
+                maxLength={120}
+                autoComplete="off"
+              />
             </div>
           </div>
-
-          {searchSettling || (query.isFetching && !query.isPending) ? (
-            <p role="status" aria-live="polite" className="text-label text-text-muted">
-              {searchSettling ? 'Preparing search…' : 'Refreshing patient list…'}
-            </p>
-          ) : null}
-        </CardContent>
-      </Card>
+          <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+            {search ? (
+              <Button variant="secondary" onClick={() => setSearch('')}>
+                Clear search
+              </Button>
+            ) : null}
+            {canRegister ? (
+              <Button onClick={() => setRegisterOpen(true)}>Register patient</Button>
+            ) : null}
+          </div>
+        </div>
+        {searchSettling || (query.isFetching && !query.isPending) ? (
+          <p role="status" aria-live="polite" className="text-label text-text-muted">
+            {searchSettling ? 'Preparing search…' : 'Refreshing patient list…'}
+          </p>
+        ) : null}
+      </section>
 
       {query.isPending ? (
         <div role="status" aria-live="polite" className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-5">
@@ -245,10 +229,7 @@ export function PatientsDirectory({ clinicId, timeZone, role, todayKey }) {
                 Clear search
               </Button>
             ) : canRegister ? (
-              <Button onClick={() => setRegisterOpen(true)}>
-                <UserRound aria-hidden="true" className="size-4" />
-                Register patient
-              </Button>
+              <Button onClick={() => setRegisterOpen(true)}>Register patient</Button>
             ) : null
           }
         />
@@ -266,12 +247,12 @@ export function PatientsDirectory({ clinicId, timeZone, role, todayKey }) {
                 {query.isFetchingNextPage ? 'Loading more patients…' : 'Load more patients'}
               </Button>
               <p className="text-label text-text-muted">
-                Showing {patients.length} patients so far. Load more to continue through the directory.
+                Showing {patients.length} patients so far.
               </p>
             </div>
           ) : (
             <p className="mt-4 text-label text-text-muted">
-              Showing all {patients.length} matching patients. Register a new patient if the record is missing.
+              Showing all {patients.length} matching patients.
             </p>
           )}
         </div>

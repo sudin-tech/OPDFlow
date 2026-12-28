@@ -312,7 +312,7 @@ export function AcceptInvitationPage() {
         <div className="mt-5 flex flex-col gap-4">
           <p className="text-body-sm text-text-muted">
             New to OPDFlow? Create your account for {invitation.email}. Already have an account for this email?{' '}
-            <Link to={signInHref} className="font-medium text-brand-700 underline underline-offset-2 hover:text-brand-600">
+            <Link to={signInHref} className="font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800">
               Sign in first
             </Link>
             .

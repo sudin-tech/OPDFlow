@@ -83,7 +83,7 @@ export function ForgotPasswordPage() {
           </Button>
           <button
             type="button"
-            className="inline-flex min-h-11 items-center justify-center rounded-md text-body-sm font-medium text-brand-700 underline underline-offset-2 hover:text-brand-600"
+            className="inline-flex min-h-11 items-center justify-center rounded-md text-body-sm font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
             onClick={() => {
               setSubmittedEmail(null);
               setFormError(null);

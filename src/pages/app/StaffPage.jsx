@@ -1,7 +1,6 @@
 // unmistakable-disable-file UNM-29: Field renders the Label htmlFor and clones id onto each child input.
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { UserPlus } from 'lucide-react';
 import { useSearchParams } from 'react-router';
 import { Button } from '../../components/ui/Button.jsx';
 import {
@@ -111,13 +110,8 @@ export function StaffPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Staff"
-        context={`${activeClinic.displayName} · invite staff and manage clinic memberships`}
-        actions={
-          <Button onClick={openInvite}>
-            <UserPlus aria-hidden="true" className="size-4" />
-            Invite staff
-          </Button>
-        }
+        context="Invite staff and manage clinic memberships"
+        actions={<Button onClick={openInvite}>Invite staff</Button>}
       />
 
       <Tabs value={tab} onValueChange={handleTabChange}>

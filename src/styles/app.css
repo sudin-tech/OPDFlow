@@ -1,14 +1,16 @@
 @import "tailwindcss";
 
 @theme {
-  /* Colour tokens — DESIGN.md section 3.1 / 3.3 */
-  --color-brand-600: #0f766e;
-  --color-brand-700: #115e59;
+  /* Colour tokens — DESIGN.md section 3.1 / 3.3
+     60% Clinical White (#F8FAFC) · 30% Midnight Navy (#0F172A) · 10% Medical Teal (#0D9488) */
+  --color-brand-600: #0d9488;
+  --color-brand-700: #0f766e;
+  --color-brand-800: #115e59;
   --color-brand-100: #ccfbf1;
   --color-bg: #f8fafc;
   --color-surface: #ffffff;
   --color-surface-muted: #f1f5f9;
-  --color-text: #172033;
+  --color-text: #0f172a;
   --color-text-muted: #64748b;
   --color-text-subtle: #94a3b8;
   --color-border: #e2e8f0;
@@ -16,7 +18,7 @@
   --color-warning: #d97706;
   --color-danger: #dc2626;
   --color-info: #2563eb;
-  --color-display: #0b3b38;
+  --color-display: #0f172a;
 
   --color-success-strong: #15803d;
   --color-warning-strong: #b45309;
@@ -28,17 +30,17 @@
   --color-danger-tint: #fee2e2;
   --color-info-tint: #dbeafe;
 
-  /* Waiting-room display tokens — DESIGN.md section 3.3 */
-  --color-display-panel: #115e59;
-  --color-display-text: #ffffff;
-  --color-display-secondary: #ccfbf1;
-  --color-display-accent: #5eead4;
+  /* Waiting-room display tokens — dark Midnight Navy surface from DESIGN.md section 3.3 */
+  --color-display-panel: #14213a;
+  --color-display-text: #f8fafc;
+  --color-display-secondary: #cbd5e1;
+  --color-display-accent: #0d9488;
   --color-display-warning: #fcd34d;
   --color-display-danger: #fca5a5;
 
   /* Typography tokens — DESIGN.md section 4 */
   --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "DM Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", "Inter", ui-sans-serif, system-ui, sans-serif;
 
   --text-display-lg: 48px;
   --text-display-lg--line-height: 56px;
@@ -123,13 +125,21 @@
     outline-offset: 2px;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
+      animation-delay: 0ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      transition-delay: 0ms !important;
       scroll-behavior: auto !important;
     }
   }
@@ -218,6 +228,59 @@
 
   .toast-surface[data-swipe="cancel"] {
     animation: opd-toast-in 120ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  /* Homepage hero: full-bleed clinic photo kept legible by a Clinical White scrim.
+     Desktop only — below 1024px the photo renders as its own card on the right. */
+  @media (min-width: 1024px) {
+    .landing-hero-scrim {
+      background:
+        linear-gradient(
+          180deg,
+          color-mix(in srgb, var(--color-bg) 58%, transparent) 0%,
+          transparent 15%,
+          transparent 82%,
+          var(--color-bg) 100%
+        ),
+        linear-gradient(
+          90deg,
+          var(--color-bg) 0%,
+          var(--color-bg) 48%,
+          color-mix(in srgb, var(--color-bg) 95%, transparent) 52%,
+          color-mix(in srgb, var(--color-bg) 72%, transparent) 55%,
+          color-mix(in srgb, var(--color-bg) 30%, transparent) 57.5%,
+          color-mix(in srgb, var(--color-bg) 8%, transparent) 60%,
+          transparent 64%
+        );
+    }
+  }
+
+  /* Hero introduction: staged headline, copy, action, then visual. */
+  .landing-stage {
+    animation: opd-stage-in 560ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+
+  .landing-stage-1 {
+    animation-delay: 70ms;
+  }
+
+  .landing-stage-2 {
+    animation-delay: 140ms;
+  }
+
+  .landing-stage-3 {
+    animation-delay: 210ms;
+  }
+}
+
+@keyframes opd-stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

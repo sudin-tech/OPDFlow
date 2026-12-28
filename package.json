@@ -34,8 +34,8 @@
   "dependencies": {
     "@aws-sdk/client-s3": "3.1196.0",
     "@aws-sdk/s3-request-presigner": "3.1196.0",
-    "@fontsource/dm-sans": "5.3.1",
     "@fontsource/inter": "5.3.2",
+    "@fontsource/manrope": "^5.2.8",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@prisma/client-runtime-utils": "7.10.1",

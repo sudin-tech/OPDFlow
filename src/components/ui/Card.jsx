@@ -10,7 +10,7 @@ export function Card({ className, children, ...props }) {
 
 export function CardHeader({ className, children, ...props }) {
   return (
-    <div className={cn('flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4', className)} {...props}>
+    <div className={cn('flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-0', className)} {...props}>
       {children}
     </div>
   );

@@ -36,13 +36,14 @@ All colours come from these tokens. Components and pages must reference tokens (
 
 | Token | Value | Use |
 |---|---|---|
-| `--color-brand-600` | `#0F766E` | Primary actions, active navigation, focus accents, Flow Rail active node |
-| `--color-brand-700` | `#115E59` | Hover/pressed primary, active rail, emphasis on brand text |
+| `--color-brand-600` | `#0D9488` | Non-text brand accents, focus rings, icons, Flow Rail active node |
+| `--color-brand-700` | `#0F766E` | Primary button fills (white text, AA), emphasis on small brand text, links |
+| `--color-brand-800` | `#115E59` | Hover/pressed primary, hover on brand text and links |
 | `--color-brand-100` | `#CCFBF1` | Selected nav background, subtle brand fills, rail completed track |
-| `--color-bg` | `#F8FAFC` | App and public page background |
+| `--color-bg` | `#F8FAFC` | App and public page background (Clinical White, 60%) |
 | `--color-surface` | `#FFFFFF` | Cards, panels, tables, inputs, modals |
 | `--color-surface-muted` | `#F1F5F9` | Table headers, secondary bands, disabled fields, sidebars |
-| `--color-text` | `#172033` | Primary text, headings, token numerals |
+| `--color-text` | `#0F172A` | Primary text, headings, token numerals (Midnight Navy, 30%) |
 | `--color-text-muted` | `#64748B` | Secondary text, labels, metadata, placeholders |
 | `--color-text-subtle` | `#94A3B8` | Disabled text, decorative separators text, tertiary hints (not body copy) |
 | `--color-border` | `#E2E8F0` | Hairline borders, dividers, table rules, input borders |
@@ -50,30 +51,30 @@ All colours come from these tokens. Components and pages must reference tokens (
 | `--color-warning` | `#D97706` | Waiting long, pending confirmation, attention needed |
 | `--color-danger` | `#DC2626` | Errors, destructive actions, emergency priority, suspended state |
 | `--color-info` | `#2563EB` | Informational, in-progress, scheduled status |
-| `--color-display` | `#0B3B38` | Waiting-room display background and brand dark surfaces |
+| `--color-display` | `#0F172A` | Waiting-room display background and brand dark surfaces |
 
 ### 3.2 Tints and states
 
-Tints are derived only from the semantic tokens and used at low strength for backgrounds: success tint `#DCFCE7`, warning tint `#FEF3C7`, danger tint `#FEE2E2`, info tint `#DBEAFE`, neutral hover `#F1F5F9`, active/pressed brand tint `#CCFBF1`. Text on tints remains `#172033` or the darker semantic shade (`#15803D`, `#B45309`, `#B91C1C`, `#1D4ED8`) to meet contrast. Do not introduce additional hues.
+Tints are derived only from the semantic tokens and used at low strength for backgrounds: success tint `#DCFCE7`, warning tint `#FEF3C7`, danger tint `#FEE2E2`, info tint `#DBEAFE`, neutral hover `#F1F5F9`, active/pressed brand tint `#CCFBF1`. Text on tints remains `#0F172A` or the darker semantic shade (`#15803D`, `#B45309`, `#B91C1C`, `#1D4ED8`) to meet contrast. Do not introduce additional hues.
 
 ### 3.3 Waiting-room display surface
 
-The display is the only dark surface in the MVP. Declared tokens: background `#0B3B38`, raised panel `#115E59`, primary text `#FFFFFF`, secondary text `#CCFBF1`, accent `#5EEAD4` (used sparsely for the current token and active rail), warning `#FCD34D`, danger `#FCA5A5`. Token numerals are very large and tabular; no patient names ever appear on the public display. Layout is designed for 16:9 TVs at 1920×1080 and remains legible at 1280×720.
+The display is the only dark surface in the MVP. Declared tokens: background Midnight Navy `#0F172A`, raised panel `#14213A`, primary text Clinical White `#F8FAFC`, secondary text `#CBD5E1`, accent Medical Teal `#0D9488` (used sparsely for the current token and active rail), warning `#FCD34D`, danger `#FCA5A5`. Token numerals are very large and tabular; no patient names ever appear on the public display. Layout is designed for 16:9 TVs at 1920×1080 and remains legible at 1280×720.
 
 ### 3.4 Colour rules
 
 - Never use Tailwind default indigo/violet/purple as accent, never gradients on text, buttons, cards, or backgrounds, never coloured glow shadows.
-- Primary buttons are solid `brand-600` with white text; hover/pressed `brand-700`. Secondary buttons are white with a `1px` border and `text`; ghost buttons use text/brand with hover tint.
+- Primary buttons are solid `brand-700` (`#0F766E`) with white text to meet AA; hover/pressed `brand-800` (`#115E59`). `brand-600` (`#0D9488`) is the brand accent for non-text marks, focus rings, and rails; small text/links use `brand-700` and hover to `brand-800`. Secondary buttons are white with a `1px` border and `text`; ghost buttons use text/brand with hover tint.
 - Emergency priority uses danger tokens plus the text "Emergency"; High uses warning plus "High"; Normal uses neutral/info plus "Normal". Priority is never signalled by colour alone.
 - Chart series use a fixed token sequence: brand-600, info, warning, success, brand-700, text-muted. Patterns/labels or direct labels accompany series so identity is not colour-only.
-- Text contrast: body text is `#172033` on white or `#F8FAFC`; muted text `#64748B` is for secondary copy on white or `#F8FAFC` (not on dark display). `#94A3B8` is not used for essential copy. Minimum contrast is WCAG 2.2 AA (4.5:1 normal text, 3:1 large text and UI boundaries).
+- Text contrast: body text is `#0F172A` on white or `#F8FAFC`; muted text `#64748B` is for secondary copy on white or `#F8FAFC` (not on dark display). `#94A3B8` is not used for essential copy. Minimum contrast is WCAG 2.2 AA (4.5:1 normal text, 3:1 large text and UI boundaries).
 
 ## 4. Typography
 
 | Role | Family | Tokens |
 |---|---|---|
 | UI and body | **Inter** (self-hosted or `@fontsource/inter`, weights 400/500/600/700) | `--font-ui` |
-| Wordmark and display headings | **DM Sans** (weights 600/700) | `--font-display` |
+| Wordmark and display headings | **Manrope** (weights 600/700, `@fontsource/manrope`) | `--font-display` |
 | Data numerals | Inter with `font-variant-numeric: tabular-nums` | utility `.tabular` |
 
 Only these two families ship. Do not add a third typeface or a monospace family. Inter is a deliberate decision recorded in `docs/DECISIONS.md`; external skills that flag it as a default do not override this contract.
@@ -82,8 +83,8 @@ Only these two families ship. Do not add a third typeface or a monospace family.
 
 | Token | Size / line-height | Weight | Use |
 |---|---|---|---|
-| `display-lg` | 48 / 56 px (mobile 36/44) | DM Sans 700 | Landing hero only |
-| `display-sm` | 32 / 40 px | DM Sans 700 | Page titles on public/display surfaces |
+| `display-lg` | 48 / 56 px (mobile 36/44) | Manrope 700 | Landing hero only |
+| `display-sm` | 32 / 40 px | Manrope 700 | Page titles on public/display surfaces |
 | `title` | 24 / 32 px | Inter 600 | App page titles, modal titles |
 | `section` | 18 / 28 px | Inter 600 | Section headers, card titles |
 | `body` | 15 / 24 px | Inter 400 | Default UI text |
@@ -98,7 +99,7 @@ Rules:
 - Body measure on public pages is 60–72 characters; in-app text wraps naturally within panels.
 - Numerals in tokens, queue positions, wait times, timestamps, prices, and table columns are tabular.
 - Headings start sections directly. No eyebrow labels above headings, no tracked-capital kicker labels, no decorative numbering such as "01 — Queue" outside the Flow Rail, and no one italic word inside a heading.
-- The wordmark "OPDFlow" uses DM Sans 700, optionally paired with the Flow Rail mark; never set the wordmark in Inter italics or with a gradient.
+- The wordmark "OPDFlow" uses the outlined Manrope 700 logo lockup at `-0.04em` tracking, paired with the medical-plus S-curve symbol; never set the wordmark in Inter italics or with a gradient.
 
 ## 5. Spacing, layout, and radii
 
@@ -232,7 +233,7 @@ The Flow Rail is OPDFlow's one signature visual element and the only structural 
 
 - One icon family: **Lucide** via `lucide-react`, stroke width 1.75 or 2 consistently per context, sizes 16/20/24 px only, colour via `currentColor`. No emoji as icons, no mixed icon packs, no custom stock illustrations.
 - The Flow Rail, token badge, status marker, and chart primitives are the allowed custom micrographics; they must use tokens and match the stroke language.
-- Logos: OPDFlow uses the text wordmark with an optional simple rail mark drawn from the Flow Rail. Clinic logos are uploaded images with a neutral fallback showing initials; never invent clinic logos in demo data beyond clearly synthetic placeholder marks.
+- Logos: OPDFlow uses the medical-plus symbol split by a smooth S-shaped negative-space curve, paired with the Manrope 700 wordmark (upper plus + "OPD" in Midnight Navy `#0F172A`, lower plus + "Flow" in Medical Teal `#0D9488`; dark variant swaps navy for Clinical White). Use the `Logo` component from `src/components/ui/Logo.jsx` (`size`, `variant`, `className`, `iconOnly`; variants `light`, `dark`, `monochrome`). Production assets live in `public/`: `logo.svg`, `logo-icon.svg`, `logo-dark.svg`, `logo-monochrome.svg`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`. Clinic logos are uploaded images with a neutral fallback showing initials; never invent clinic logos in demo data beyond clearly synthetic placeholder marks.
 
 ## 11. Copy and content
 

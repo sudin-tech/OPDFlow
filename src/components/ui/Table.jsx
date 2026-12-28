@@ -2,7 +2,12 @@ import { cn } from '../../lib/cn.js';
 
 export function Table({ className, children, caption, ...props }) {
   return (
-    <div className="w-full overflow-x-auto">
+    <div
+      role="region"
+      aria-label={caption || 'Data table'}
+      tabIndex={0}
+      className="w-full overflow-x-auto rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+    >
       <table className={cn('w-full border-collapse text-left text-body-sm', className)} {...props}>
         {caption ? <caption className="sr-only">{caption}</caption> : null}
         {children}

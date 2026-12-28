@@ -1,11 +1,10 @@
 // unmistakable-disable-file UNM-29: Field renders the Label htmlFor and clones id onto each child input.
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Pencil, UserMinus } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar.jsx';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
+import { Card, CardContent } from '../../components/ui/Card.jsx';
 import {
   Dialog,
   DialogContent,
@@ -140,29 +139,29 @@ export function StaffDirectory({ clinicId, currentUserId }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl
+        aria-label="Staff summary"
+        className="grid grid-cols-2 gap-px border-y border-border bg-border sm:grid-cols-4"
+      >
         {[
           { label: 'Active', value: counts.active ?? 0 },
           { label: 'Suspended', value: counts.suspended ?? 0 },
           { label: 'Revoked', value: counts.revoked ?? 0 },
           { label: 'Clinic admins', value: counts.admins ?? 0 },
         ].map((item) => (
-          <div key={item.label} className="rounded-lg border border-border bg-surface px-4 py-3">
-            <p className="text-label font-semibold text-text-muted">{item.label}</p>
-            <p className="tabular mt-1 text-title font-semibold text-text">{item.value}</p>
+          <div key={item.label} className="bg-bg px-4 py-3">
+            <dt className="text-label font-semibold text-text-muted">{item.label}</dt>
+            <dd className="tabular mt-0.5 text-title font-semibold text-text">{item.value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Team members</CardTitle>
-          <span className="tabular text-label text-text-muted">{counts.total ?? staff.length} total</span>
-        </CardHeader>
+      <Card className="overflow-hidden">
         <CardContent className="p-0">
           {staff.length === 0 ? (
             <div className="p-5">
               <EmptyState
+                variant="plain"
                 title="No team members yet"
                 description="Invite a clinic admin, doctor, nurse, receptionist, or lab technician. Invitations appear in the Invitations tab until accepted."
               />
@@ -218,7 +217,6 @@ export function StaffDirectory({ clinicId, currentUserId }) {
                           ) : (
                             <div className="flex justify-end gap-2">
                               <Button variant="secondary" size="sm" onClick={() => openEdit(member)}>
-                                <Pencil aria-hidden="true" className="size-4" />
                                 Edit
                               </Button>
                               <Button
@@ -230,7 +228,6 @@ export function StaffDirectory({ clinicId, currentUserId }) {
                                   setRevoking(member);
                                 }}
                               >
-                                <UserMinus aria-hidden="true" className="size-4" />
                                 Revoke
                               </Button>
                             </div>
@@ -261,7 +258,7 @@ export function StaffDirectory({ clinicId, currentUserId }) {
                         </p>
                         <p className="mt-1 text-body-sm text-text-muted">
                           {roleLabel(member.role)}
-                          {member.title ? ` | ${member.title}` : ''}
+                          {member.title ? `, ${member.title}` : ''}
                         </p>
                         {member.doctorProfile ? (
                           <p className="mt-1 text-body-sm text-text-muted">
@@ -273,7 +270,6 @@ export function StaffDirectory({ clinicId, currentUserId }) {
                     {member.status !== 'REVOKED' ? (
                       <div className="flex flex-wrap gap-2">
                         <Button variant="secondary" size="sm" onClick={() => openEdit(member)}>
-                          <Pencil aria-hidden="true" className="size-4" />
                           Edit
                         </Button>
                         <Button
@@ -285,7 +281,6 @@ export function StaffDirectory({ clinicId, currentUserId }) {
                             setRevoking(member);
                           }}
                         >
-                          <UserMinus aria-hidden="true" className="size-4" />
                           Revoke
                         </Button>
                       </div>

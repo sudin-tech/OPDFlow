@@ -17,7 +17,7 @@ import {
   Users,
 } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar.jsx';
-import { BrandMark } from '../../components/ui/BrandMark.jsx';
+import { Logo } from '../../components/ui/Logo.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import {
   DropdownMenu,
@@ -43,7 +43,7 @@ import { useClock } from '../../lib/use-clock.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
 const NAV_LINK_BASE =
-  'flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-body-sm font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600';
+  'flex min-h-11 items-center gap-3 rounded-md border-l-2 px-3 text-body-sm font-medium outline-none transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600';
 
 function navLinkClass({ isActive }) {
   return cn(
@@ -87,7 +87,7 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
           aria-label="OPDFlow clinic home"
           className="self-start rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         >
-          <BrandMark />
+          <Logo />
         </Link>
         <ClinicSwitcher activeClinic={activeClinic} memberships={data.memberships} onSwitched={onNavigate} />
       </div>
@@ -191,7 +191,6 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
           </div>
         </div>
         <Button variant="secondary" size="sm" className="mt-3 w-full" onClick={onSignOut} loading={signingOut}>
-          <LogOut aria-hidden="true" className="size-4" />
           Sign out
         </Button>
       </div>
@@ -290,7 +289,21 @@ function AppLayoutInner() {
               >
                 <Menu aria-hidden="true" className="size-5" strokeWidth={1.75} />
               </button>
-              <span className="truncate text-body-sm font-semibold text-text">{pageTitle}</span>
+              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2 text-body-sm">
+                {activeClinic?.displayName ? (
+                  <>
+                    <span className="hidden min-w-0 truncate text-text-muted md:inline" title={activeClinic.displayName}>
+                      {activeClinic.displayName}
+                    </span>
+                    <span aria-hidden="true" className="hidden text-border md:inline">
+                      /
+                    </span>
+                  </>
+                ) : null}
+                <span className="truncate font-semibold text-text" aria-current="page">
+                  {pageTitle}
+                </span>
+              </nav>
             </div>
 
             <div className="flex items-center gap-3">

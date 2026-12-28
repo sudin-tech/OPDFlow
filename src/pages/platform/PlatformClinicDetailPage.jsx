@@ -752,7 +752,7 @@ export function PlatformClinicDetailPage() {
       <div className="flex flex-col gap-6">
         <Link
           to="/platform"
-          className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-brand-700 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          className="inline-flex min-h-11 w-fit items-center gap-2 rounded-md text-body-sm font-medium text-brand-700 hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to clinics
@@ -782,7 +782,7 @@ export function PlatformClinicDetailPage() {
       <div>
         <Link
           to="/platform"
-          className="inline-flex min-h-11 items-center gap-2 rounded-md text-body-sm font-medium text-brand-700 hover:text-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+          className="inline-flex min-h-11 items-center gap-2 rounded-md text-body-sm font-medium text-brand-700 hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
           Back to clinics

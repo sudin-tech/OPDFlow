@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Activity, Building2, ChevronDown, ClipboardList, LogOut, Menu, ShieldCheck } from 'lucide-react';
 import { Avatar } from '../../components/ui/Avatar.jsx';
-import { BrandMark } from '../../components/ui/BrandMark.jsx';
+import { Logo } from '../../components/ui/Logo.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import {
   DropdownMenu,
@@ -47,7 +47,7 @@ function PlatformSidebar({ data, onNavigate, onSignOut, signingOut }) {
           aria-label="OPDFlow platform console home"
           className="self-start rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
         >
-          <BrandMark />
+          <Logo />
         </Link>
         <p className="flex items-center gap-1.5 text-label font-semibold text-text-muted">
           <ShieldCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />
@@ -152,7 +152,7 @@ function PlatformLayoutInner() {
     return (
       <main id="main-content" className="flex min-h-dvh flex-col items-center justify-center bg-bg px-4 py-12">
         <div className="flex w-full max-w-[520px] flex-col gap-6">
-          <BrandMark />
+          <Logo />
           <EmptyState
             title="Platform console access is restricted"
             description="This console is for platform administrators only. Clinic staff manage their clinic from the clinic workspace, and platform administrators never access patient records here."

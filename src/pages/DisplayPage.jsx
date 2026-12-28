@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import { BrandMark } from '../components/ui/BrandMark.jsx';
+import { Logo } from '../components/ui/Logo.jsx';
 import { FlowRail } from '../components/ui/FlowRail.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { TokenNumber } from '../components/ui/TokenBadge.jsx';
@@ -77,7 +77,7 @@ function DisplayClock({ timeZone }) {
 function DisplayErrorLayout({ title, children }) {
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center bg-display px-6 py-12 text-center">
-      <BrandMark tone="display" />
+      <Logo variant="dark" size={32} />
       <h1 className="mt-8 max-w-[720px] text-display-sm font-bold text-display-text">{title}</h1>
       <div className="mt-4 max-w-[560px] text-body text-display-secondary">{children}</div>
     </main>
@@ -99,7 +99,7 @@ export function DisplayPage() {
         role="status"
         aria-live="polite"
       >
-        <BrandMark tone="display" />
+        <Logo variant="dark" size={32} />
         <span className="flex items-center gap-2 text-body text-display-secondary">
           <Spinner size="sm" />
           Connecting to the waiting-room display…
@@ -147,7 +147,7 @@ export function DisplayPage() {
     <div className="flex min-h-dvh flex-col bg-display text-display-text">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-display-accent/20 px-6 py-5 sm:px-10 lg:px-14">
         <div className="min-w-0">
-          <BrandMark tone="display" />
+          <Logo variant="dark" size={32} />
           <h1 className="mt-3 break-words font-display text-display-sm font-bold text-display-text">
             {data.clinic.displayName}
           </h1>

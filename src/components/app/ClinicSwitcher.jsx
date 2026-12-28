@@ -83,8 +83,8 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
 
   const panelContent = (
     <>
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 truncate text-body-sm font-semibold text-text" title={activeClinic.displayName}>
+      <span className="flex min-w-0 items-start justify-between gap-2">
+        <span className="min-w-0 break-words text-body-sm font-semibold leading-snug text-text" title={activeClinic.displayName}>
           {activeClinic.displayName}
         </span>
         {canSwitch ? (
@@ -105,10 +105,7 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
   );
 
   return (
-    <div
-      className="rounded-lg border border-border bg-surface-muted px-3 py-2.5"
-      aria-label="Active clinic"
-    >
+    <div className="min-w-0" aria-label="Active clinic">
       <p className="text-label font-semibold text-text-muted">Active clinic</p>
 
       {canSwitch ? (
@@ -119,7 +116,7 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
               aria-label={switcherLabel}
               aria-busy={switchMutation.isPending || undefined}
               disabled={switchMutation.isPending}
-              className="-mx-1.5 mt-1 flex min-h-11 w-[calc(100%+0.75rem)] flex-col justify-center rounded-md px-1.5 py-1 text-left hover:bg-surface active:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait"
+              className="-mx-2 mt-0.5 flex min-h-11 w-[calc(100%+1rem)] flex-col justify-center rounded-md px-2 py-1 text-left hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:cursor-wait"
             >
               {panelContent}
             </button>
@@ -141,7 +138,7 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
                   className="flex-col items-start gap-0.5 py-2"
                 >
                   <span className="flex w-full items-center justify-between gap-2">
-                    <span className="min-w-0 truncate font-semibold text-text">
+                    <span className="min-w-0 break-words font-semibold text-text">
                       {membership.clinicDisplayName || membership.clinicName}
                     </span>
                     {isCurrent ? <Check aria-hidden="true" className="size-4 shrink-0 text-brand-700" /> : null}
@@ -165,7 +162,7 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
           type="button"
           aria-label={switcherLabel}
           disabled
-          className="-mx-1.5 mt-1 flex min-h-11 w-[calc(100%+0.75rem)] cursor-default flex-col justify-center rounded-md px-1.5 py-1 text-left active:bg-transparent disabled:opacity-100"
+          className="-mx-2 mt-0.5 flex min-h-11 w-[calc(100%+1rem)] cursor-default flex-col justify-center rounded-md px-2 py-1 text-left disabled:opacity-100"
         >
           {panelContent}
         </button>
@@ -181,9 +178,6 @@ export function ClinicSwitcher({ activeClinic, memberships = [], onSwitched }) {
         <p role="alert" className="mt-1.5 text-label font-medium text-danger-strong">
           {error}
         </p>
-      ) : null}
-      {memberships.length > 1 && !switchMutation.isPending ? (
-        <p className="mt-2 text-label text-text-muted">You belong to {memberships.length} clinics.</p>
       ) : null}
     </div>
   );

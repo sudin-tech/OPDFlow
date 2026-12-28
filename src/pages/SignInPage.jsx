@@ -9,7 +9,7 @@ import { Button } from '../components/ui/Button.jsx';
 import { Field } from '../components/ui/Field.jsx';
 import { Input } from '../components/ui/Input.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
-import { BrandMark } from '../components/ui/BrandMark.jsx';
+import { Logo } from '../components/ui/Logo.jsx';
 import { ME_QUERY_KEY, useMe } from '../features/auth/use-me.js';
 import { signInWithEmail } from '../features/auth/auth-api.js';
 import { SESSION_ACTIVE_KEY, safeNextPath, waitDurationText } from '../features/auth/navigation.js';
@@ -93,7 +93,7 @@ export function SignInPage() {
     <div className="flex min-h-dvh flex-col bg-bg">
       <header className="mx-auto flex w-full max-w-[400px] items-center justify-between px-4 pt-6">
         <Link to="/" aria-label="OPDFlow home" className="rounded-sm">
-          <BrandMark />
+          <Logo />
         </Link>
       </header>
 
@@ -147,7 +147,7 @@ export function SignInPage() {
             <div className="-mt-2 flex justify-end">
               <Link
                 to="/forgot-password"
-                className="inline-flex min-h-11 items-center rounded-md text-body-sm font-medium text-brand-700 underline underline-offset-2 hover:text-brand-600"
+                className="inline-flex min-h-11 items-center rounded-md text-body-sm font-medium text-brand-700 underline underline-offset-2 hover:text-brand-800"
               >
                 Forgot password?
               </Link>

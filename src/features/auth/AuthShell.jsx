@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
-import { BrandMark } from '../../components/ui/BrandMark.jsx';
+import { Logo } from '../../components/ui/Logo.jsx';
 
 /**
  * Centred 400px auth card shared by sign-in, invitation, forgot-password, and
@@ -11,7 +11,7 @@ export function AuthShell({ title, description, children, footer, headingId = 'a
     <div className="flex min-h-dvh flex-col bg-bg">
       <header className="mx-auto flex w-full max-w-[400px] items-center justify-between px-4 pt-6">
         <Link to="/" aria-label="OPDFlow home" className="rounded-sm">
-          <BrandMark />
+          <Logo />
         </Link>
       </header>
 

@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { AlertTriangle, CalendarDays, ExternalLink, ListOrdered, MonitorPlay, UserRound } from 'lucide-react';
+import { AlertTriangle, ExternalLink } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
@@ -14,12 +14,6 @@ const STATUS_TONES = {
   ACTIVE: 'success',
   ONBOARDING: 'warning',
   SUSPENDED: 'danger',
-};
-
-const MEMBERSHIP_TONES = {
-  ACTIVE: 'success',
-  SUSPENDED: 'danger',
-  REVOKED: 'neutral',
 };
 
 export function OverviewPage() {
@@ -66,7 +60,7 @@ export function OverviewPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Overview" context={`${activeClinic.displayName}, ${clinicDate}`} />
+      <PageHeader title="Overview" context={`${clinicDate}, ${roleLabel(activeClinic.role)}`} />
 
       {unavailableReason ? (
         <div
@@ -82,25 +76,71 @@ export function OverviewPage() {
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <section aria-labelledby="operations-heading" className="flex min-w-0 flex-col gap-3 xl:col-span-2">
+          <h2 id="operations-heading" className="text-section font-semibold text-text">
+            Today
+          </h2>
+          {canOpenPatients || canOpenAppointments || canOpenQueue ? (
+            <Card className="divide-y divide-border overflow-hidden">
+              {canOpenQueue ? (
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="text-body font-semibold text-text">Queue</h3>
+                    <p className="mt-0.5 text-body-sm text-text-muted">
+                      Walk-ins, calls, doctor assignment, and the waiting-time order for today&apos;s OPD.
+                    </p>
+                  </div>
+                  <Button asChild size="sm" className="shrink-0 self-start sm:self-auto">
+                    <Link to="/app/queue">Open queue board</Link>
+                  </Button>
+                </div>
+              ) : null}
+              {canOpenAppointments ? (
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="text-body font-semibold text-text">Appointments</h3>
+                    <p className="mt-0.5 text-body-sm text-text-muted">
+                      Book, reschedule, or cancel visits, and check patients in to issue a token.
+                    </p>
+                  </div>
+                  <Button asChild variant="secondary" size="sm" className="shrink-0 self-start sm:self-auto">
+                    <Link to="/app/appointments">Open appointment calendar</Link>
+                  </Button>
+                </div>
+              ) : null}
+              {canOpenPatients ? (
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="text-body font-semibold text-text">Patients</h3>
+                    <p className="mt-0.5 text-body-sm text-text-muted">
+                      Search or register patients and open their visit history.
+                    </p>
+                  </div>
+                  <Button asChild variant="secondary" size="sm" className="shrink-0 self-start sm:self-auto">
+                    <Link to="/app/patients">Open patient directory</Link>
+                  </Button>
+                </div>
+              ) : null}
+            </Card>
+          ) : (
+            <EmptyState
+              title="No clinic work surfaces for this role yet"
+              description="Patient records, appointments, and the queue are available to clinic admins, doctors, nurses, and receptionists. Lab and platform work surfaces arrive in later phases; nothing here is simulated."
+            />
+          )}
+        </section>
+
+        <Card className="flex flex-col">
           <CardHeader>
-            <CardTitle>Clinic context</CardTitle>
+            <CardTitle>Clinic</CardTitle>
             <Badge tone={STATUS_TONES[activeClinic.status] || 'neutral'}>
               {clinicStatusLabel(activeClinic.status)}
             </Badge>
           </CardHeader>
-          <CardContent>
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <CardContent className="flex flex-1 flex-col gap-4">
+            <dl className="grid gap-3">
               <div className="min-w-0">
-                <dt className="text-label font-semibold text-text-muted">Clinic</dt>
-                <dd className="mt-0.5 break-words text-body-sm font-medium text-text">{activeClinic.displayName}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-label font-semibold text-text-muted">Your role</dt>
-                <dd className="mt-0.5 text-body-sm font-medium text-text">{roleLabel(activeClinic.role)}</dd>
-              </div>
-              <div className="min-w-0">
-                <dt className="text-label font-semibold text-text-muted">Clinic timezone</dt>
+                <dt className="text-label font-semibold text-text-muted">Timezone</dt>
                 <dd className="mt-0.5 break-words text-body-sm font-medium text-text">{activeClinic.timezone}</dd>
               </div>
               <div className="min-w-0">
@@ -110,140 +150,22 @@ export function OverviewPage() {
                 </dd>
               </div>
             </dl>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Waiting-room display</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <p className="text-body-sm text-text-muted">
-              Open the public display for this clinic. It shows token numbers, room labels, and the clinic clock, with
-              no patient names.
-            </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button asChild variant="secondary" size="sm">
-                <Link to={`/display/${activeClinic.slug}`} target="_blank" rel="noreferrer">
-                  <MonitorPlay aria-hidden="true" className="size-4" />
-                  Open display
-                  <ExternalLink aria-hidden="true" className="size-3.5 text-text-muted" />
-                </Link>
-              </Button>
+            <div className="mt-auto flex flex-col gap-3 border-t border-border pt-4">
+              <p className="text-body-sm text-text-muted">
+                Public waiting-room screen. Shows tokens, room labels, and the clinic clock, without patient names.
+              </p>
+              {activeClinic.slug ? (
+                <Button asChild variant="secondary" size="sm" className="self-start">
+                  <Link to={`/display/${activeClinic.slug}`} target="_blank" rel="noreferrer">
+                    Open display
+                    <ExternalLink aria-hidden="true" className="size-3.5 text-text-muted" />
+                  </Link>
+                </Button>
+              ) : null}
             </div>
-            <p className="tabular break-all rounded-sm bg-surface-muted px-2.5 py-1.5 text-label text-text-muted">
-              /display/{activeClinic.slug}
-            </p>
           </CardContent>
         </Card>
       </div>
-
-      <section aria-labelledby="operations-heading" className="flex flex-col gap-3">
-        <h2 id="operations-heading" className="text-section font-semibold text-text">
-          Today at {activeClinic.displayName}
-        </h2>
-        {canOpenPatients || canOpenAppointments || canOpenQueue ? (
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            {canOpenQueue ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Queue</CardTitle>
-                  <ListOrdered aria-hidden="true" className="size-5 text-brand-700" strokeWidth={1.75} />
-                </CardHeader>
-                <CardContent className="flex flex-col items-start gap-3">
-                  <p className="text-body-sm text-text-muted">
-                    Run today&apos;s OPD queue in score order: add walk-ins, call and start patients, assign or
-                    override a doctor with a recorded reason, skip and re-enter patients with their wait credit,
-                    and review the waiting-time estimate from completed consultations.
-                  </p>
-                  <Button asChild size="sm">
-                    <Link to="/app/queue">Open queue board</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : null}
-            {canOpenAppointments ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Appointments</CardTitle>
-                  <CalendarDays aria-hidden="true" className="size-5 text-brand-700" strokeWidth={1.75} />
-                </CardHeader>
-                <CardContent className="flex flex-col items-start gap-3">
-                  <p className="text-body-sm text-text-muted">
-                    Book patients into doctor availability, reschedule or cancel visits, and check patients in to
-                    issue a queue token. The day and week calendars read from recorded appointments in this clinic.
-                  </p>
-                  <Button asChild size="sm">
-                    <Link to="/app/appointments">Open appointment calendar</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : null}
-            {canOpenPatients ? (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Patients</CardTitle>
-                  <UserRound aria-hidden="true" className="size-5 text-brand-700" strokeWidth={1.75} />
-                </CardHeader>
-                <CardContent className="flex flex-col items-start gap-3">
-                  <p className="text-body-sm text-text-muted">
-                    Search registered patients by name, phone number, or patient code, register new patients, and
-                    open role-shaped records with visit summaries and activity timelines.
-                  </p>
-                  <Button asChild size="sm">
-                    <Link to="/app/patients">Open patient directory</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ) : null}
-          </div>
-        ) : (
-          <EmptyState
-            title="No clinic work surfaces for this role yet"
-            description="Patient records, appointments, and the queue are available to clinic admins, doctors, nurses, and receptionists. Lab and platform work surfaces arrive in later phases; nothing here is simulated."
-          />
-        )}
-      </section>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Your clinic memberships</CardTitle>
-          <span className="tabular text-label text-text-muted">{data.memberships.length} total</span>
-        </CardHeader>
-        <div>
-          <ul className="divide-y divide-border">
-            {data.memberships.map((membership) => {
-              const isActive = membership.clinicId === activeClinic.id;
-              return (
-                <li key={membership.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-                  <div className="min-w-0">
-                    <p className="break-words text-body-sm font-semibold text-text">
-                      {membership.clinicDisplayName || membership.clinicName}
-                    </p>
-                    <p className="mt-0.5 text-label text-text-muted">
-                      {roleLabel(membership.role)}
-                      {isActive ? ' | Active clinic' : ''}
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {membership.status !== 'ACTIVE' ? (
-                      <Badge tone={MEMBERSHIP_TONES[membership.status] || 'neutral'}>
-                        {membership.status === 'SUSPENDED' ? 'Suspended' : 'Revoked'}
-                      </Badge>
-                    ) : null}
-                    {membership.clinicStatus !== 'ACTIVE' ? (
-                      <Badge tone={STATUS_TONES[membership.clinicStatus] || 'neutral'}>
-                        {clinicStatusLabel(membership.clinicStatus)}
-                      </Badge>
-                    ) : null}
-                    {isActive ? <Badge tone="brand">Current</Badge> : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      </Card>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, CalendarDays, Plus, RotateCw } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
 import { EmptyState } from '../../components/ui/EmptyState.jsx';
@@ -33,7 +33,7 @@ import {
 import { QUEUE_REALTIME_EVENTS, QUEUE_STATUS_FILTERS, queueStatusLabel } from '../../features/queue/queue-labels.js';
 import { formatDateKey, toDateKey } from '../../lib/clinic-date.js';
 import { actionErrorMessage } from '../../lib/form-errors.js';
-import { formatClinicDate, formatClinicTime, roleLabel } from '../../lib/format.js';
+import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
 import { canManageQueue, canReadQueue } from '../../lib/roles.js';
 import { REALTIME_STATUS } from '../../lib/realtime-registry.js';
 import { useRealtimeChannel, realtimePollingInterval } from '../../lib/use-realtime-channel.js';
@@ -62,7 +62,7 @@ const TRANSITION_VERBS = {
 
 function StatTile({ label, value, note, loading = false }) {
   return (
-    <div className="min-w-28 flex-1">
+    <div className="min-w-0">
       <dt className="text-label font-semibold text-text-muted">{label}</dt>
       <dd className="mt-1">
         {loading ? (
@@ -278,6 +278,7 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
 
   const emptyState = filtersActive ? (
     <EmptyState
+      variant="plain"
       title={`No ${emptyFilterLabel} queue entries today`}
       description={
         statusFilter
@@ -292,27 +293,12 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
     />
   ) : (
     <EmptyState
+      variant="plain"
       title="No patients in the queue yet"
       description={
         canManage
           ? `Today's queue is empty. Add a walk-in to issue the first token, or check in a booked appointment from Appointments. Entries are ordered by priority and waiting time.`
           : `No patients are waiting at ${activeClinic.displayName} today. Patients appear here as soon as reception adds a walk-in or checks in an appointment.`
-      }
-      action={
-        canManage ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => setWalkInOpen(true)}>
-              <Plus aria-hidden="true" className="size-4" />
-              Add walk-in
-            </Button>
-            <Button asChild variant="secondary">
-              <Link to="/app/appointments">
-                <CalendarDays aria-hidden="true" className="size-4" />
-                Appointments and check-in
-              </Link>
-            </Button>
-          </div>
-        ) : null
       }
     />
   );
@@ -322,25 +308,19 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
       <div className="flex flex-col gap-6">
         <PageHeader
           title="Queue"
-          context={`${activeClinic.displayName} | ${formatDateKey(todayKey, {
+          context={formatDateKey(todayKey, {
             weekday: 'long',
             day: 'numeric',
             month: 'long',
             year: 'numeric',
-          })} | ${roleLabel(role)}`}
+          })}
           actions={
             canManage ? (
               <>
                 <Button asChild variant="secondary">
-                  <Link to="/app/appointments">
-                    <CalendarDays aria-hidden="true" className="size-4" />
-                    Check in appointment
-                  </Link>
+                  <Link to="/app/appointments">Check in appointment</Link>
                 </Button>
-                <Button onClick={() => setWalkInOpen(true)}>
-                  <Plus aria-hidden="true" className="size-4" />
-                  Add walk-in
-                </Button>
+                <Button onClick={() => setWalkInOpen(true)}>Add walk-in</Button>
               </>
             ) : null
           }
@@ -353,77 +333,81 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
           ) : null}
         </PageHeader>
 
-        <Card>
-          <CardContent className="flex flex-col gap-5">
-            <div className="flex flex-wrap items-start justify-between gap-5">
-              <dl className="flex min-w-0 flex-1 flex-wrap gap-x-8 gap-y-4">
-                <StatTile
-                  label="Waiting & called"
-                  loading={pendingQueueInitial}
-                  value={counts?.waiting ?? 0}
-                  note={counts ? `${byStatus.WAITING ?? 0} waiting, ${byStatus.CALLED ?? 0} called` : null}
-                />
-                <StatTile
-                  label="In consultation"
-                  loading={pendingQueueInitial}
-                  value={counts?.inConsultation ?? 0}
-                />
-                <StatTile
-                  label="Completed"
-                  loading={pendingQueueInitial}
-                  value={byStatus.COMPLETED ?? 0}
-                />
-                <StatTile
-                  label="Skipped"
-                  loading={pendingQueueInitial}
-                  value={byStatus.SKIPPED ?? 0}
-                  note={
-                    (byStatus.CANCELLED ?? 0) > 0 ? `${byStatus.CANCELLED} cancelled` : null
-                  }
-                />
-              </dl>
+        <section aria-label="Queue summary" className="flex flex-col gap-4 border-b border-border pb-5">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+              <StatTile
+              label="Waiting & called"
+              loading={pendingQueueInitial}
+              value={counts?.waiting ?? 0}
+              note={counts ? `${byStatus.WAITING ?? 0} waiting, ${byStatus.CALLED ?? 0} called` : null}
+            />
+            <StatTile
+              label="In consultation"
+              loading={pendingQueueInitial}
+              value={counts?.inConsultation ?? 0}
+            />
+            <StatTile
+              label="Completed"
+              loading={pendingQueueInitial}
+              value={byStatus.COMPLETED ?? 0}
+            />
+            <StatTile
+              label="Skipped"
+              loading={pendingQueueInitial}
+              value={byStatus.SKIPPED ?? 0}
+              note={(byStatus.CANCELLED ?? 0) > 0 ? `${byStatus.CANCELLED} cancelled` : null}
+            />
+          </dl>
 
-              <div className="flex min-w-0 flex-col gap-2 sm:items-end">
-                <QueueRealtimeStatus status={canQuery ? realtimeStatus : REALTIME_STATUS.OFFLINE} pollingSeconds={QUEUE_POLL_MS / 1000} />
-                <div className="flex flex-wrap items-center gap-2 text-label text-text-muted">
-                  {countersQuery.isPending ? (
-                    <Skeleton className="h-4 w-44" />
-                  ) : countersQuery.isError ? (
-                    <>
-                      <span>Token counter could not be loaded.</span>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => countersQuery.refetch()}
-                        loading={countersQuery.isFetching}
-                      >
-                        Retry
-                      </Button>
-                    </>
-                  ) : (
-                    <span className="tabular">
-                      Last token issued{' '}
-                      <strong className="font-semibold text-text">
-                        {countersQuery.data?.lastIssuedTokenNumber ?? 0}
-                      </strong>
-                      {' | '}Next token{' '}
-                      <strong className="font-semibold text-text">
-                        {countersQuery.data?.nextTokenNumber ?? 1}
-                      </strong>
-                    </span>
-                  )}
-                </div>
-              </div>
+          <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <QueueRealtimeStatus
+              status={canQuery ? realtimeStatus : REALTIME_STATUS.OFFLINE}
+              pollingSeconds={QUEUE_POLL_MS / 1000}
+            />
+            <div className="flex flex-wrap items-center gap-2 text-label text-text-muted">
+              {countersQuery.isPending ? (
+                <Skeleton className="h-4 w-44" />
+              ) : countersQuery.isError ? (
+                <>
+                  <span>Token counter could not be loaded.</span>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => countersQuery.refetch()}
+                    loading={countersQuery.isFetching}
+                  >
+                    Retry
+                  </Button>
+                </>
+              ) : (
+                <span className="tabular flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    Last token issued{' '}
+                    <strong className="font-semibold text-text">
+                      {countersQuery.data?.lastIssuedTokenNumber ?? 0}
+                    </strong>
+                  </span>
+                  <span aria-hidden="true" className="text-border">
+                    |
+                  </span>
+                  <span>
+                    Next token{' '}
+                    <strong className="font-semibold text-text">
+                      {countersQuery.data?.nextTokenNumber ?? 1}
+                    </strong>
+                  </span>
+                </span>
+              )}
             </div>
-          </CardContent>
-        </Card>
+        </div>
+        </section>
 
         <Card>
           <CardHeader>
             <div className="min-w-0">
               <CardTitle>Queue order</CardTitle>
               <p className="mt-1 text-body-sm text-text-muted">
-                Ordered by effective score: priority base plus waiting-time aging. Ties keep the earliest arrival.
+                Effective score: priority base plus waiting time. Earliest arrival breaks ties.
               </p>
             </div>
             <Button
@@ -433,7 +417,6 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
               loading={manualRefreshing}
               aria-label="Refresh queue now"
             >
-              {manualRefreshing ? null : <RotateCw aria-hidden="true" className="size-4" />}
               Refresh
             </Button>
           </CardHeader>
@@ -490,7 +473,7 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
                 </Button>
               ) : null}
 
-              <p role="status" aria-live="polite" className="tabular ml-auto text-label text-text-muted">
+              <p role="status" aria-live="polite" className="tabular self-center text-label text-text-muted sm:ml-auto">
                 {queueQuery.data
                   ? `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'} shown`
                   : null}
@@ -567,12 +550,6 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
               />
             )}
 
-            {queueQuery.data && generatedAt ? (
-              <p className="tabular text-label text-text-muted">
-                Queue snapshot from {formatClinicTime(new Date(generatedAt), timeZone)} ({timeZone}). Wait times
-                update from the clinic clock.
-              </p>
-            ) : null}
           </CardContent>
         </Card>
       </div>

@@ -3,11 +3,11 @@ import { cn } from '../../lib/cn.js';
 import { Spinner } from './Spinner.jsx';
 
 const VARIANTS = {
-  primary: 'border border-brand-600 bg-brand-600 text-white hover:bg-brand-700 hover:border-brand-700',
+  primary: 'border border-brand-700 bg-brand-700 text-white hover:bg-brand-800 hover:border-brand-800',
   secondary: 'border border-border bg-surface text-text hover:bg-surface-muted',
   ghost: 'border border-transparent bg-transparent text-text hover:bg-surface-muted',
   danger: 'border border-danger bg-danger text-white hover:bg-danger-strong hover:border-danger-strong',
-  link: 'border border-transparent bg-transparent text-brand-700 underline underline-offset-2 hover:text-brand-600',
+  link: 'border border-transparent bg-transparent text-brand-700 underline underline-offset-2 hover:text-brand-800',
 };
 
 const SIZES = {
@@ -18,7 +18,7 @@ const SIZES = {
 
 export function buttonClassName({ variant = 'primary', size = 'md', className } = {}) {
   return cn(
-    'inline-flex select-none items-center justify-center gap-2 rounded-md font-semibold [transition-duration:120ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-60',
+    'inline-flex select-none items-center justify-center gap-2 rounded-md font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 disabled:opacity-60',
     VARIANTS[variant] || VARIANTS.primary,
     SIZES[size] || SIZES.md,
     className,

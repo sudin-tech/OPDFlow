@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { ArrowLeft } from 'lucide-react';
-import { BrandMark } from '../components/ui/BrandMark.jsx';
+import { Logo } from '../components/ui/Logo.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { useDocumentTitle } from '../lib/use-document-title.js';
 
@@ -17,7 +17,7 @@ export function NotFoundPage() {
       </a>
       <header className="mx-auto flex w-full max-w-[1200px] items-center px-4 py-5 sm:px-6">
         <Link to="/" aria-label="OPDFlow home" className="rounded-sm">
-          <BrandMark />
+          <Logo />
         </Link>
       </header>
       <main id="main-content" className="mx-auto flex w-full max-w-[680px] flex-1 flex-col justify-center px-4 py-12 sm:px-6">
