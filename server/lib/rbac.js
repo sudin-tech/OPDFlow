@@ -83,6 +83,7 @@ export const CAPABILITY_ROLES = Object.freeze({
 
   // Analytics and audit.
   'clinic.analytics.read': Object.freeze([CA, DR]),
+  'clinic.analytics.export': Object.freeze([CA]),
   'clinic.audit.read': Object.freeze([CA]),
 
   // Personal scope available to every authenticated account.

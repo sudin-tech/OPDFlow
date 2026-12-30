@@ -25,6 +25,7 @@ import { queueRouter } from './modules/queue/queue.routes.js';
 import { consultationsRouter } from './modules/consultations/consultations.routes.js';
 import { labRouter } from './modules/lab/lab.routes.js';
 import { documentsRouter, publicDocumentsRouter } from './modules/documents/documents.routes.js';
+import { analyticsRouter } from './modules/analytics/analytics.routes.js';
 import { getStorage } from './lib/storage/index.js';
 
 export function createApp() {
@@ -71,6 +72,7 @@ export function createApp() {
   apiRouter.use(consultationsRouter);
   apiRouter.use(labRouter);
   apiRouter.use(documentsRouter);
+  apiRouter.use(analyticsRouter);
   app.use('/api', apiRouter);
 
   app.use(notFoundHandler);

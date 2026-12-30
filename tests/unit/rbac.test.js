@@ -60,6 +60,7 @@ describe('RBAC capability matrix', () => {
       'LAB_TECHNICIAN',
     ]);
     expect(allowedRolesFor('clinic.analytics.read')).toEqual(['CLINIC_ADMIN', 'DOCTOR']);
+    expect(allowedRolesFor('clinic.analytics.export')).toEqual(['CLINIC_ADMIN']);
     expect(allowedRolesFor('clinic.audit.read')).toEqual(['CLINIC_ADMIN']);
     expect(allowedRolesFor('platform.clinics.manage')).toEqual(['SUPER_ADMIN']);
     expect(allowedRolesFor('platform.audit.read')).toEqual(['SUPER_ADMIN']);

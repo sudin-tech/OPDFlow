@@ -45,6 +45,7 @@ describe('migrations from a clean local database', () => {
         '20261224090000_phase5_patients_appointments',
         '20261225090000_phase6_queue_engine',
         '20261226090000_phase8_documents_lab',
+        '20261227090000_phase9_analytics',
       ]);
 
       const tables = await client.query(`
@@ -59,6 +60,11 @@ describe('migrations from a clean local database', () => {
         "SELECT p.prosecdef FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname = 'can_access_topic'",
       );
       expect(fn.rows).toEqual([{ prosecdef: true }]);
+
+      const analyticsFn = await client.query(
+        "SELECT count(*)::int AS count FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'app' AND p.proname LIKE 'analytics_%' AND p.prosecdef",
+      );
+      expect(analyticsFn.rows[0].count).toBe(6);
 
       const publication = await client.query(
         "SELECT tablename FROM pg_publication_tables WHERE pubname = 'supabase_realtime' AND schemaname = 'public' ORDER BY tablename",
