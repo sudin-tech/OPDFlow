@@ -7,7 +7,7 @@ import { EVENT_CATALOG, buildRealtimeEnvelope, findForbiddenKeys } from './realt
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TOPIC_PATTERNS = [
-  /^clinic:[0-9a-f-]{36}:(?:queue|appointments|clinical|lab|presence|display)$/i,
+  /^clinic:[0-9a-f-]{36}:(?:queue|appointments|clinical|lab|documents|presence|display)$/i,
   /^clinic:[0-9a-f-]{36}:doctor:[0-9a-f-]{36}$/i,
   /^user:[0-9a-f-]{36}$/i,
   /^platform:clinics$/,
@@ -96,10 +96,10 @@ export async function enqueueRealtimeEvent(
 
 /** Compute the next entity version from persisted events (used where the entity has no version column). */
 export async function nextEntityVersion(tx, entityType, entityId) {
-  const count = await tx.realtimeEvent.count({
-    where: { entityType, entityId },
-  });
-  return count + 1;
+  const rows = await tx.$queryRaw`
+    SELECT app.next_realtime_entity_version(${entityType}, ${entityId}::uuid) AS version
+  `;
+  return Number(rows[0]?.version ?? 1);
 }
 
 let fetchImpl = (...args) => fetch(...args);

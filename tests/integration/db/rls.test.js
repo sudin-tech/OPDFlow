@@ -234,6 +234,7 @@ describe('app.can_access_topic authorization matrix', () => {
       display: `clinic:${fx.clinicA.id}:display`,
       clinical: `clinic:${fx.clinicA.id}:clinical`,
       lab: `clinic:${fx.clinicA.id}:lab`,
+      documents: `clinic:${fx.clinicA.id}:documents`,
       doctor: `clinic:${fx.clinicA.id}:doctor:${fx.doctorA.id}`,
       ownUser: `user:${fx.receptionistA.id}`,
       otherUser: `user:${fx.adminA.id}`,
@@ -247,6 +248,7 @@ describe('app.can_access_topic authorization matrix', () => {
     expect(result[topics.display]).toBe(true);
     expect(result[topics.clinical]).toBe(false);
     expect(result[topics.lab]).toBe(false);
+    expect(result[topics.documents]).toBe(true);
     expect(result[topics.doctor]).toBe(false);
     expect(result[topics.ownUser]).toBe(true);
     expect(result[topics.otherUser]).toBe(false);
@@ -268,6 +270,7 @@ describe('app.can_access_topic authorization matrix', () => {
         `clinic:${fx.clinicA.id}:appointments`,
         `clinic:${fx.clinicA.id}:clinical`,
         `clinic:${fx.clinicA.id}:lab`,
+        `clinic:${fx.clinicA.id}:documents`,
         `clinic:${fx.clinicA.id}:presence`,
         `clinic:${fx.clinicA.id}:display`,
         ownChannel,
@@ -279,6 +282,7 @@ describe('app.can_access_topic authorization matrix', () => {
       [`clinic:${fx.clinicA.id}:appointments`]: true,
       [`clinic:${fx.clinicA.id}:clinical`]: true,
       [`clinic:${fx.clinicA.id}:lab`]: true,
+      [`clinic:${fx.clinicA.id}:documents`]: true,
       [`clinic:${fx.clinicA.id}:presence`]: true,
       [`clinic:${fx.clinicA.id}:display`]: true,
       [ownChannel]: true,
@@ -297,6 +301,7 @@ describe('app.can_access_topic authorization matrix', () => {
         `clinic:${fx.clinicA.id}:appointments`,
         `clinic:${fx.clinicA.id}:clinical`,
         `clinic:${fx.clinicA.id}:lab`,
+        `clinic:${fx.clinicA.id}:documents`,
         `clinic:${fx.clinicA.id}:presence`,
         `clinic:${fx.clinicA.id}:display`,
         doctorAChannel,
@@ -309,6 +314,7 @@ describe('app.can_access_topic authorization matrix', () => {
       [`clinic:${fx.clinicA.id}:appointments`]: true,
       [`clinic:${fx.clinicA.id}:clinical`]: true,
       [`clinic:${fx.clinicA.id}:lab`]: true,
+      [`clinic:${fx.clinicA.id}:documents`]: true,
       [`clinic:${fx.clinicA.id}:presence`]: true,
       [`clinic:${fx.clinicA.id}:display`]: true,
       [doctorAChannel]: true,
@@ -325,21 +331,24 @@ describe('app.can_access_topic authorization matrix', () => {
         `clinic:${fx.clinicA.id}:queue`,
         `clinic:${fx.clinicA.id}:clinical`,
         `clinic:${fx.clinicA.id}:lab`,
+        `clinic:${fx.clinicA.id}:documents`,
         `clinic:${fx.clinicA.id}:doctor:${fx.doctorA.id}`,
       ]),
     ).toEqual({
       [`clinic:${fx.clinicA.id}:queue`]: true,
       [`clinic:${fx.clinicA.id}:clinical`]: true,
       [`clinic:${fx.clinicA.id}:lab`]: true,
+      [`clinic:${fx.clinicA.id}:documents`]: true,
       [`clinic:${fx.clinicA.id}:doctor:${fx.doctorA.id}`]: false,
     });
   });
 
-  it('limits lab technicians to lab, presence and display channels', async () => {
+  it('limits lab technicians to lab, documents, presence and display channels', async () => {
     const claims = claimsFor({ sub: fx.labTechA.id, app_role: 'LAB_TECHNICIAN' });
     expect(
       await allowedTopics(claims, [
         `clinic:${fx.clinicA.id}:lab`,
+        `clinic:${fx.clinicA.id}:documents`,
         `clinic:${fx.clinicA.id}:presence`,
         `clinic:${fx.clinicA.id}:display`,
         `clinic:${fx.clinicA.id}:queue`,
@@ -348,6 +357,7 @@ describe('app.can_access_topic authorization matrix', () => {
       ]),
     ).toEqual({
       [`clinic:${fx.clinicA.id}:lab`]: true,
+      [`clinic:${fx.clinicA.id}:documents`]: true,
       [`clinic:${fx.clinicA.id}:presence`]: true,
       [`clinic:${fx.clinicA.id}:display`]: true,
       [`clinic:${fx.clinicA.id}:queue`]: false,

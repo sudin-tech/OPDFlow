@@ -23,8 +23,9 @@ execFileSync(process.execPath, ['scripts/setup-local-db.js', E2E_DB_NAME], {
   env: { ...process.env, DIRECT_URL: E2E_DATABASE_URL },
 });
 
-// Fresh outbox and fixture directory for this run.
+// Fresh outbox, document storage, and fixture directory for this run.
 await fs.rm(path.resolve(process.cwd(), E2E_OUTBOX_DIR), { recursive: true, force: true });
+await fs.rm(path.resolve(process.cwd(), '.tmp/e2e-storage'), { recursive: true, force: true });
 await fs.mkdir(path.resolve(process.cwd(), '.tmp'), { recursive: true });
 await fs.rm(path.resolve(process.cwd(), E2E_FIXTURES_PATH), { force: true });
 
@@ -32,10 +33,13 @@ const { generateOpaqueToken } = await import('../../server/lib/tokens.js');
 const {
   addMembership,
   createClinic,
+  createConsultation,
   createDepartment,
   createDoctorAvailability,
   createDoctorProfile,
   createInvitation,
+  createLabTest,
+  createPatient,
   createService,
   createUser,
   resetDatabase,
@@ -232,6 +236,97 @@ await addMembership({
 });
 await setActiveClinic(receptionUser.id, clinicA.id);
 
+// Phase 8 fixtures live in their own clinic so earlier phase assertions about
+// clinic A's empty patient list and first patient code stay isolated.
+const clinicLab = await createClinic({
+  slug: 'e2e-lab-clinic',
+  name: 'E2E Lab Clinic',
+  displayName: 'E2E Lab Clinic',
+});
+
+const labAdmin = await createUser({
+  email: 'labadmin@e2e.opdflow.local',
+  name: 'E2E Lab Admin',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: labAdmin.id,
+  clinicId: clinicLab.id,
+  role: 'CLINIC_ADMIN',
+  displayName: 'E2E Lab Admin',
+  isPrimary: true,
+});
+await setActiveClinic(labAdmin.id, clinicLab.id);
+
+const labDoctorUser = await createUser({
+  email: 'labdoctor@e2e.opdflow.local',
+  name: 'E2E Lab Doctor',
+  password: E2E_PASSWORD,
+});
+const labDoctorMembership = await addMembership({
+  userId: labDoctorUser.id,
+  clinicId: clinicLab.id,
+  role: 'DOCTOR',
+  title: 'General Physician',
+  displayName: 'E2E Lab Doctor',
+  isPrimary: true,
+});
+const labDoctorProfile = await createDoctorProfile({
+  clinicId: clinicLab.id,
+  membershipId: labDoctorMembership.id,
+  specialty: 'General Practice',
+  registrationNumber: 'NMC-E2E-LAB',
+  consultationMinutes: 15,
+});
+await setActiveClinic(labDoctorUser.id, clinicLab.id);
+
+const labReceptionUser = await createUser({
+  email: 'labreception@e2e.opdflow.local',
+  name: 'E2E Lab Reception',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: labReceptionUser.id,
+  clinicId: clinicLab.id,
+  role: 'RECEPTIONIST',
+  title: 'Front desk',
+  displayName: 'E2E Lab Reception',
+  isPrimary: true,
+});
+await setActiveClinic(labReceptionUser.id, clinicLab.id);
+
+const labTechUser = await createUser({
+  email: 'labtech@e2e.opdflow.local',
+  name: 'E2E Lab Tech',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: labTechUser.id,
+  clinicId: clinicLab.id,
+  role: 'LAB_TECHNICIAN',
+  title: 'Lab Technologist',
+  displayName: 'E2E Lab Tech',
+  isPrimary: true,
+});
+await setActiveClinic(labTechUser.id, clinicLab.id);
+
+const labPatient = await createPatient({
+  clinicId: clinicLab.id,
+  createdById: labAdmin.id,
+  patientCode: 'E2E-LAB-001',
+  fullName: 'E2E Lab Patient',
+  phone: '9847700018',
+});
+await createConsultation({
+  clinicId: clinicLab.id,
+  patientId: labPatient.id,
+  doctorId: labDoctorProfile.id,
+  createdById: labDoctorUser.id,
+});
+
+await createLabTest({ clinicId: clinicLab.id, name: 'Complete Blood Count', code: 'CBC' });
+await createLabTest({ clinicId: clinicLab.id, name: 'Lipid Profile', code: 'LIPID' });
+
 const generalMedicine = await createDepartment({
   clinicId: clinicA.id,
   name: 'General Medicine',
@@ -250,9 +345,19 @@ const fixtures = {
   password: E2E_PASSWORD,
   clinicA: { id: clinicA.id, slug: clinicA.slug, displayName: clinicA.displayName },
   clinicB: { id: clinicB.id, slug: clinicB.slug, displayName: clinicB.displayName },
+  clinicLab: { id: clinicLab.id, slug: clinicLab.slug, displayName: clinicLab.displayName },
   platformAdmin: { email: 'platform@e2e.opdflow.local', name: 'E2E Platform Admin' },
   admin: { email: 'admin@e2e.opdflow.local', name: 'E2E Admin' },
   panelDoctor: { email: 'doctor@e2e.opdflow.local', name: 'E2E Panel Doctor' },
+  labDoctor: { email: 'labdoctor@e2e.opdflow.local', name: 'E2E Lab Doctor' },
+  labReception: { email: 'labreception@e2e.opdflow.local', name: 'E2E Lab Reception' },
+  labTech: { email: 'labtech@e2e.opdflow.local', name: 'E2E Lab Tech' },
+  labPatient: {
+    id: labPatient.id,
+    fullName: labPatient.fullName,
+    patientCode: labPatient.patientCode,
+    phone: labPatient.phone,
+  },
   reception: { email: 'reception@e2e.opdflow.local', name: 'E2E Reception' },
   switcher: { email: 'switcher@e2e.opdflow.local', name: 'E2E Switcher' },
   resetUser: { email: 'reset@e2e.opdflow.local', name: 'Reset Nurse' },

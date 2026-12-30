@@ -71,6 +71,7 @@ export const CAPABILITY_ROLES = Object.freeze({
   'queue.allocate': Object.freeze([CA, DR, RC]),
 
   // Lab orders.
+  'lab.tests.manage': Object.freeze([CA, LT]),
   'lab.orders.create': Object.freeze([DR]),
   'lab.orders.read': Object.freeze([CA, DR, RN, LT]),
   'lab.orders.status': Object.freeze([DR, RN, LT]),

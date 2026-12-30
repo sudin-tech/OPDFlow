@@ -14,7 +14,7 @@ const GAP_DEBOUNCE_MS = 250;
 const HINT_DEBOUNCE_MS = 150;
 
 const TOPIC_PATTERNS = [
-  /^clinic:[0-9a-f-]{36}:(?:queue|appointments|clinical|lab|presence|display)$/i,
+  /^clinic:[0-9a-f-]{36}:(?:queue|appointments|clinical|lab|documents|presence|display)$/i,
   /^clinic:[0-9a-f-]{36}:doctor:[0-9a-f-]{36}$/i,
   /^user:[0-9a-f-]{36}$/i,
   /^platform:clinics$/,

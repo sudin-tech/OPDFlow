@@ -312,7 +312,7 @@ exports[`realtime payload snapshot > matches the committed envelope snapshot for
     "envelope": {
       "clinicId": "20000000-0000-4000-8000-000000000001",
       "data": {
-        "priority": "STAT",
+        "priority": "EMERGENCY",
         "status": "RESULT_READY",
       },
       "entity": {
@@ -326,6 +326,25 @@ exports[`realtime payload snapshot > matches the committed envelope snapshot for
       "v": 1,
     },
     "type": "lab.order.updated",
+  },
+  {
+    "envelope": {
+      "clinicId": "20000000-0000-4000-8000-000000000001",
+      "data": {
+        "kind": "LAB_REPORT",
+        "status": "READY",
+      },
+      "entity": {
+        "id": "30000000-0000-4000-8000-000000000001",
+        "type": "document",
+        "version": 3,
+      },
+      "id": "10000000-0000-4000-8000-000000000001",
+      "occurredAt": "2026-12-20T05:42:11.123Z",
+      "type": "document.updated",
+      "v": 1,
+    },
+    "type": "document.updated",
   },
   {
     "envelope": {

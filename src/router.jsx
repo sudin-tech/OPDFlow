@@ -59,6 +59,8 @@ const PlatformAuditPage = lazy(() =>
 const PlatformRealtimePage = lazy(() =>
   import('./pages/platform/PlatformRealtimePage.jsx').then((module) => ({ default: module.PlatformRealtimePage })),
 );
+const LabPage = lazy(() => import('./pages/app/LabPage.jsx').then((module) => ({ default: module.LabPage })));
+const SharePage = lazy(() => import('./pages/SharePage.jsx').then((module) => ({ default: module.SharePage })));
 const DisplayPage = lazy(() =>
   import('./pages/DisplayPage.jsx').then((module) => ({ default: module.DisplayPage })),
 );
@@ -73,6 +75,7 @@ export const router = createBrowserRouter([
   { path: '/accept-invitation', element: loaded(<AcceptInvitationPage />) },
   { path: '/forgot-password', element: loaded(<ForgotPasswordPage />) },
   { path: '/reset-password', element: loaded(<ResetPasswordPage />) },
+  { path: '/share', element: loaded(<SharePage />) },
   {
     path: '/app',
     element: loaded(<AppLayout />),
@@ -84,6 +87,7 @@ export const router = createBrowserRouter([
       { path: 'queue', element: loaded(<QueuePage />) },
       { path: 'consultations', element: loaded(<ConsultationsPage />) },
       { path: 'consultations/:id', element: loaded(<ConsultationDetailPage />) },
+      { path: 'lab', element: loaded(<LabPage />) },
       { path: 'staff', element: loaded(<StaffPage />) },
       { path: 'settings', element: loaded(<SettingsPage />) },
       { path: 'doctor', element: loaded(<DoctorPage />) },

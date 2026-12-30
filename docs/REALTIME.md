@@ -58,6 +58,7 @@ All topics are private (`private: true`). The complete topic set:
 | `clinic:{clinicId}:appointments` | Appointment lifecycle hints/events | `appointments` |
 | `clinic:{clinicId}:clinical` | Consultation started/saved/completed hints | No |
 | `clinic:{clinicId}:lab` | Lab order status events | No |
+| `clinic:{clinicId}:documents` | Document lifecycle hints (status only, no titles/keys) | No |
 | `clinic:{clinicId}:doctor:{doctorId}` | Doctor-specific queue/allocation hints | No |
 | `clinic:{clinicId}:presence` | Staff presence metadata (who is online) | Presence extension only |
 | `clinic:{clinicId}:display` | Sanitized waiting-room display state | Never subscribes to tables |
@@ -76,6 +77,7 @@ Postgres Changes is enabled for exactly three tables: `appointments`, `queue_ent
 | `clinic:{id}:appointments` | `CLINIC_ADMIN`, `DOCTOR`, `NURSE`, `RECEPTIONIST` | `clinic_id = id` |
 | `clinic:{id}:clinical` | `CLINIC_ADMIN`, `DOCTOR`, `NURSE` | `clinic_id = id`; `SUPER_ADMIN` never |
 | `clinic:{id}:lab` | `CLINIC_ADMIN`, `DOCTOR`, `NURSE`, `LAB_TECHNICIAN` | `clinic_id = id` |
+| `clinic:{id}:documents` | All five clinic roles | `clinic_id = id` |
 | `clinic:{id}:doctor:{doctorId}` | `DOCTOR`, `CLINIC_ADMIN` | `clinic_id = id`; if `DOCTOR`, `doctor_id = doctorId` |
 | `clinic:{id}:presence` | All five clinic roles | `clinic_id = id` |
 | `clinic:{id}:display` | All five clinic roles | `clinic_id = id`; unauthenticated displays use polling only |
@@ -149,6 +151,7 @@ Every broadcast payload uses this exact shape:
 | clinical | `consultation.started` / `.updated` / `.completed` | `consultation` | `doctorId`, `appointmentId`, `queueEntryId`, `status` |
 | lab | `lab.order.created` | `lab_order` | `priority`, `status` |
 | lab | `lab.order.updated` | `lab_order` | `priority`, `status` |
+| documents | `document.updated` | `document` | `kind`, `status` |
 | doctor | `doctor.queue.changed` | `doctor_queue` | `waitingCount`, `inConsultationCount` |
 | doctor | `doctor.availability.updated` | `doctor_availability` | `doctorId`, `dayOfWeek`, `slotMinutes`, `isActive` |
 | display | `display.state.changed` | `display_state` | `currentToken`, `currentRoom`, `upcomingTokens` (numbers only), `updatedAt` |
@@ -267,6 +270,8 @@ On route change, clinic switch, logout, invitation acceptance that changes membe
 **Queue surface:** `/app/queue` subscribes to `clinic:{clinicId}:queue` with the existing queue event types (`queue.entry.created|called|updated|skipped|reentered|completed`, `queue.allocation.updated`; no new event types were added) and invalidates queue list/counters/detail/estimate/appointments/patient/timeline keys. Queue list polls every 8 seconds, counters every 15 seconds, and the wait tick every 10 seconds, all paused while the channel is `live`. The status strip shows live/reconnecting/offline plus the last successful refresh time; no patient data is broadcast.
 
 **Phase 7 clinical/lab implementation:** consultation mutations enqueue `consultation.started|updated|completed` rows in-transaction on `clinic:{clinicId}:clinical` and `clinic:{clinicId}:doctor:{doctorId}` with only `doctorId`, `appointmentId`, `queueEntryId`, `status`, and entity `version`; lab order create/cancel enqueue `lab.order.created|updated` on `clinic:{clinicId}:lab` and the doctor topic with only `{ priority, status }`. Prescription content is never published or audited beyond counts/IDs. `ConsultationDetailPage` subscribes to the clinical and doctor topics through `useRealtimeChannel()` and invalidates its consultation/prescription/lab-order query keys, with polling fallback while not live.
+
+**Phase 8 documents/lab implementation:** document completion (`READY`), quarantine, and soft delete enqueue `document.updated` rows in-transaction on `clinic:{clinicId}:documents` with only `{ kind, status }` and entity version obtained through the new `SECURITY DEFINER` SQL helper `app.next_realtime_entity_version(entity_type text, entity_id uuid)` (the tenant transaction cannot `SELECT realtime_events`). Upload init/re-sign, share create/revoke, and download URL issuance emit no realtime event; share resolution logs to `document_share_accesses` and audit only. Lab order creation/status changes enqueue `lab.order.created|updated` on `clinic:{clinicId}:lab` and the doctor topic with `{ priority, status }`; result saves emit audit `lab.result_saved` only, with no broadcast. `GET /api/lab/tests` does not use realtime. The migration `20261226090000_phase8_documents_lab` redefines `app.can_access_topic` to allow the `documents` topic for all five clinic roles. `PatientDetailPage` (documents panel), `LabPage`, and `LabOrderDetailDialog` subscribe through `useRealtimeChannel()` and fall back to polling via `realtimePollingInterval` whenever the local channel is not `live` (the local E2E harness has no hosted Realtime, so polling drives refresh). `RealtimeStatusStrip` surfaces the live/reconnecting/offline status and last refresh time.
 
 ## 7. Presence
 

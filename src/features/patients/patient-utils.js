@@ -90,6 +90,10 @@ export function labOrderStatusLabel(value) {
   return labelFrom(LAB_ORDER_STATUS_LABELS, value);
 }
 
+export function labPriorityLabel(value) {
+  return labelFrom(QUEUE_PRIORITY_LABELS, value, 'Normal');
+}
+
 export function consultationStatusLabel(value) {
   return labelFrom(CONSULTATION_STATUS_LABELS, value);
 }

@@ -89,7 +89,8 @@ const SAMPLE_DATA = {
     status: 'COMPLETED',
   },
   'lab.order.created': { priority: 'NORMAL', status: 'ORDERED' },
-  'lab.order.updated': { priority: 'STAT', status: 'RESULT_READY' },
+  'lab.order.updated': { priority: 'EMERGENCY', status: 'RESULT_READY' },
+  'document.updated': { kind: 'LAB_REPORT', status: 'READY' },
   'doctor.queue.changed': { waitingCount: 4, inConsultationCount: 1 },
   'doctor.availability.updated': {
     doctorId: IDS.doctor,

@@ -303,6 +303,18 @@ export async function createDoctorAvailability({
   });
 }
 
+export async function createLabTest({ clinicId, name, code, isActive = true }) {
+  return prisma.labTest.create({
+    data: {
+      id: crypto.randomUUID(),
+      clinicId,
+      name,
+      code,
+      isActive,
+    },
+  });
+}
+
 export async function createAuditLog({ clinicId, actorUserId = null, action = 'test.action' }) {
   return prisma.auditLog.create({
     data: {

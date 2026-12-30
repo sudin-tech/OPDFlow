@@ -128,6 +128,10 @@ export const EVENT_CATALOG = Object.freeze({
     entityType: 'lab_order',
     dataKeys: ['priority', 'status'],
   },
+  'document.updated': {
+    entityType: 'document',
+    dataKeys: ['kind', 'status'],
+  },
   'doctor.queue.changed': {
     entityType: 'doctor_queue',
     dataKeys: ['waitingCount', 'inConsultationCount'],

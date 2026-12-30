@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ClipboardList,
   ExternalLink,
+  FlaskConical,
   LayoutDashboard,
   ListOrdered,
   LogOut,
@@ -38,7 +39,13 @@ import { signOut } from '../../features/auth/auth-api.js';
 import { SESSION_ACTIVE_KEY } from '../../features/auth/navigation.js';
 import { cn } from '../../lib/cn.js';
 import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
-import { canReadAppointments, canReadClinical, canReadPatients, canReadQueue } from '../../lib/roles.js';
+import {
+  canReadAppointments,
+  canReadClinical,
+  canReadLab,
+  canReadPatients,
+  canReadQueue,
+} from '../../lib/roles.js';
 import { resetRealtimeIdentity } from '../../lib/supabase.js';
 import { useClock } from '../../lib/use-clock.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
@@ -78,6 +85,7 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
   const canOpenAppointments = canReadAppointments(role);
   const canOpenQueue = canReadQueue(role);
   const canOpenConsultations = canReadClinical(role);
+  const canOpenLab = canReadLab(role);
   const isPlatformAdmin = user.platformRole === 'SUPER_ADMIN';
 
   return (
@@ -131,6 +139,14 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
               <NavLink to="/app/consultations" onClick={onNavigate} className={navLinkClass}>
                 <ClipboardList aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
                 Consultations
+              </NavLink>
+            </li>
+          ) : null}
+          {canOpenLab ? (
+            <li>
+              <NavLink to="/app/lab" onClick={onNavigate} className={navLinkClass}>
+                <FlaskConical aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Lab
               </NavLink>
             </li>
           ) : null}
@@ -232,6 +248,8 @@ function AppLayoutInner() {
                 ? 'Consultation'
                 : location.pathname.startsWith('/app/consultations')
                   ? 'Consultations'
+              : location.pathname.startsWith('/app/lab')
+                ? 'Lab'
               : location.pathname.startsWith('/app/staff')
               ? 'Staff'
               : location.pathname.startsWith('/app/settings')

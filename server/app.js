@@ -23,6 +23,8 @@ import { patientsRouter } from './modules/patients/patients.routes.js';
 import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
 import { queueRouter } from './modules/queue/queue.routes.js';
 import { consultationsRouter } from './modules/consultations/consultations.routes.js';
+import { labRouter } from './modules/lab/lab.routes.js';
+import { documentsRouter, publicDocumentsRouter } from './modules/documents/documents.routes.js';
 import { getStorage } from './lib/storage/index.js';
 
 export function createApp() {
@@ -55,6 +57,7 @@ export function createApp() {
   const apiRouter = Router();
   apiRouter.use(healthRouter);
   apiRouter.use(publicRouter);
+  apiRouter.use(publicDocumentsRouter);
   apiRouter.use(invitationsRouter);
   apiRouter.use(meRouter);
   apiRouter.use(realtimeRouter);
@@ -66,6 +69,8 @@ export function createApp() {
   apiRouter.use(appointmentsRouter);
   apiRouter.use(queueRouter);
   apiRouter.use(consultationsRouter);
+  apiRouter.use(labRouter);
+  apiRouter.use(documentsRouter);
   app.use('/api', apiRouter);
 
   app.use(notFoundHandler);

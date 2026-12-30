@@ -258,7 +258,7 @@ describe('withTenant transactions under RLS', () => {
     expect(seenB.clinics).toEqual([{ slug: 'wt-clinic-b' }]);
   });
 
-  it('shapes rows by clinic role: doctors see own appointments, lab techs see no patients', async () => {
+  it('shapes rows by clinic role: doctors see own appointments, lab techs see patient summaries without appointments', async () => {
     const doctorA = await withTenant(ctxDoctorA(), async (tx) => ({
       appointments: await tx.appointment.findMany({ select: { doctorId: true } }),
       patients: await tx.patientProfile.count(),
@@ -281,7 +281,11 @@ describe('withTenant transactions under RLS', () => {
       appointments: await tx.appointment.count(),
       patients: await tx.patientProfile.count(),
     }));
-    expect(lab).toEqual({ appointments: 0, patients: 0 });
+    // Phase 8 migration broadens patient_profiles_select_clinic_staff to
+    // LAB_TECHNICIAN so lab orders and uploads can resolve the minimal patient
+    // summary. Appointments remain hidden and the REST API still gates
+    // /patients behind patients.read.
+    expect(lab).toEqual({ appointments: 0, patients: 1 });
   });
 
   it('restricts clinical consultations to own doctors and nurses', async () => {

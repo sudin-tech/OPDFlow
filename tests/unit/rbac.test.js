@@ -31,7 +31,34 @@ describe('RBAC capability matrix', () => {
     expect(allowedRolesFor('staff.manage')).toEqual(['CLINIC_ADMIN']);
     expect(allowedRolesFor('clinical.read')).toEqual(['DOCTOR', 'NURSE']);
     expect(allowedRolesFor('queue.allocate')).toEqual(['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST']);
+    expect(allowedRolesFor('documents.view')).toEqual([
+      'CLINIC_ADMIN',
+      'DOCTOR',
+      'NURSE',
+      'RECEPTIONIST',
+      'LAB_TECHNICIAN',
+    ]);
+    expect(allowedRolesFor('documents.upload')).toEqual([
+      'CLINIC_ADMIN',
+      'DOCTOR',
+      'NURSE',
+      'RECEPTIONIST',
+      'LAB_TECHNICIAN',
+    ]);
     expect(allowedRolesFor('documents.share')).toEqual(['CLINIC_ADMIN', 'DOCTOR']);
+    expect(allowedRolesFor('lab.tests.manage')).toEqual(['CLINIC_ADMIN', 'LAB_TECHNICIAN']);
+    expect(allowedRolesFor('lab.orders.create')).toEqual(['DOCTOR']);
+    expect(allowedRolesFor('lab.orders.read')).toEqual([
+      'CLINIC_ADMIN',
+      'DOCTOR',
+      'NURSE',
+      'LAB_TECHNICIAN',
+    ]);
+    expect(allowedRolesFor('lab.orders.status')).toEqual([
+      'DOCTOR',
+      'NURSE',
+      'LAB_TECHNICIAN',
+    ]);
     expect(allowedRolesFor('clinic.analytics.read')).toEqual(['CLINIC_ADMIN', 'DOCTOR']);
     expect(allowedRolesFor('clinic.audit.read')).toEqual(['CLINIC_ADMIN']);
     expect(allowedRolesFor('platform.clinics.manage')).toEqual(['SUPER_ADMIN']);
@@ -88,6 +115,7 @@ describe('RBAC capability matrix', () => {
 
     const lab = capabilitiesForRole('LAB_TECHNICIAN');
     expect(lab).toContain('lab.orders.status');
+    expect(lab).toContain('lab.tests.manage');
     expect(lab).not.toContain('patients.read');
 
     const superAdmin = capabilitiesForRole('SUPER_ADMIN');

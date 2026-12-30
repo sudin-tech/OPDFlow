@@ -16,6 +16,7 @@ import {
   appointmentStatusTone,
 } from '../../features/appointments/appointment-labels.js';
 import { createConsultation } from '../../features/consultations/consultations-api.js';
+import { PatientDocumentsPanel } from '../../features/documents/PatientDocumentsPanel.jsx';
 import { PatientFormDialog } from '../../features/patients/PatientFormDialog.jsx';
 import { fetchPatient, fetchPatientTimeline } from '../../features/patients/patients-api.js';
 import {
@@ -438,7 +439,7 @@ function TimelineSections({ timeline, timeZone, role }) {
   );
 }
 
-function PatientRecord({ clinicId, clinicDisplayName, timeZone, role, patientId }) {
+function PatientRecord({ clinicId, clinicDisplayName, timeZone, role, patientId, userId }) {
   const [editOpen, setEditOpen] = useState(false);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -667,6 +668,14 @@ function PatientRecord({ clinicId, clinicDisplayName, timeZone, role, patientId 
 
       <RecentVisits recentVisits={recentVisits} timeZone={timeZone} />
 
+      <PatientDocumentsPanel
+        clinicId={clinicId}
+        patientId={patientId}
+        role={role}
+        userId={userId}
+        timeZone={timeZone}
+      />
+
       {showTimeline ? (
         <Card>
           <CardHeader>
@@ -760,6 +769,7 @@ export function PatientDetailPage() {
       timeZone={activeClinic.timezone || 'Asia/Kathmandu'}
       role={role}
       patientId={id}
+      userId={data?.user?.id}
     />
   );
 }

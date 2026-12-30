@@ -17,6 +17,14 @@ import { withTenant } from '../../lib/with-tenant.js';
 import { requireAuth } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/authorize.js';
 import {
+  enqueueLabEvent,
+  labCancelBodySchema,
+  labOrderBodySchema,
+  labOrderInclude,
+  resolveLabItems,
+  serializeLabOrder,
+} from '../lab/lab-shared.js';
+import {
   consultationInclude,
   enqueueConsultationEvent,
   iso,
@@ -194,41 +202,6 @@ const prescriptionBodySchema = z
   })
   .strict();
 
-const labOrderItemSchema = z
-  .object({
-    labTestId: z.union([uuidSchema, z.null()]).optional(),
-    testName: z
-      .string()
-      .trim()
-      .min(1, 'Enter a test name.')
-      .max(160, 'Use at most 160 characters.')
-      .optional(),
-  })
-  .strict()
-  .superRefine((value, ctx) => {
-    if (!value.labTestId && !value.testName) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Provide labTestId or testName for each lab item.',
-      });
-    }
-  });
-
-const labOrderBodySchema = z
-  .object({
-    priority: z.enum(['EMERGENCY', 'HIGH', 'NORMAL']).optional().default('NORMAL'),
-    notes: nullableText(1000).optional(),
-    items: z
-      .array(labOrderItemSchema)
-      .min(1, 'Add at least one lab test.')
-      .max(30, 'Add at most 30 lab tests.'),
-  })
-  .strict();
-
-const labCancelBodySchema = z
-  .object({ expectedVersion: expectedVersionSchema.optional() })
-  .strict();
-
 function requireDoctorOnly(tenant) {
   if (tenant.role !== 'DOCTOR') {
     throw forbidden('FORBIDDEN', 'Only doctors can perform this clinical action.');
@@ -288,67 +261,6 @@ async function enqueueQueueEvent(tx, { clinicId, type, entry, data, occurredAt, 
     );
   }
   return rows;
-}
-
-async function enqueueLabEvent(tx, { clinicId, type, labOrder, occurredAt, doctorId, data }) {
-  const rows = [
-    await enqueueRealtimeEvent(tx, {
-      topic: clinicTopic(clinicId, 'lab'),
-      type,
-      clinicId,
-      entityId: labOrder.id,
-      entityVersion: labOrder.version,
-      data,
-      occurredAt,
-    }),
-  ];
-  if (doctorId) {
-    rows.push(
-      await enqueueRealtimeEvent(tx, {
-        topic: doctorTopic(clinicId, doctorId),
-        type,
-        clinicId,
-        entityId: labOrder.id,
-        entityVersion: labOrder.version,
-        data,
-        occurredAt,
-      }),
-    );
-  }
-  return rows;
-}
-
-const labOrderInclude = {
-  items: {
-    orderBy: { createdAt: 'asc' },
-  },
-};
-
-function serializeLabOrder(row) {
-  return {
-    id: row.id,
-    clinicId: row.clinicId,
-    patientId: row.patientId,
-    consultationId: row.consultationId ?? null,
-    orderedById: row.orderedById,
-    priority: row.priority,
-    status: row.status,
-    notes: row.notes ?? null,
-    orderedAt: iso(row.orderedAt),
-    completedAt: iso(row.completedAt),
-    version: Number(row.version),
-    createdAt: iso(row.createdAt),
-    updatedAt: iso(row.updatedAt),
-    items: (row.items || []).map((item) => ({
-      id: item.id,
-      labTestId: item.labTestId ?? null,
-      testName: item.testName,
-      status: item.status,
-      resultSummary: item.resultSummary ?? null,
-      resultValue: item.resultValue ?? null,
-      resultUnit: item.resultUnit ?? null,
-    })),
-  };
 }
 
 const prescriptionInclude = {
@@ -1238,33 +1150,7 @@ consultationsRouter.post(
         });
         if (!consultation) throw notFound('Consultation not found.');
 
-        const resolvedItems = [];
-        for (const item of body.items) {
-          if (item.labTestId) {
-            const labTest = await tx.labTest.findFirst({
-              where: { id: item.labTestId, clinicId: tenant.clinicId },
-              select: { id: true, name: true, isActive: true },
-            });
-            if (!labTest || !labTest.isActive) {
-              throw unprocessable(
-                'LAB_TEST_NOT_FOUND',
-                'One of the selected lab tests is not available.',
-              );
-            }
-            resolvedItems.push({
-              id: crypto.randomUUID(),
-              labTestId: labTest.id,
-              testName: labTest.name,
-            });
-          } else {
-            resolvedItems.push({
-              id: crypto.randomUUID(),
-              labTestId: null,
-              testName: item.testName,
-            });
-          }
-        }
-
+        const resolvedItems = await resolveLabItems(tx, tenant.clinicId, body.items);
         const labOrderId = crypto.randomUUID();
         await tx.labOrder.create({
           data: {
