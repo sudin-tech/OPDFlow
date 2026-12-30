@@ -32,6 +32,7 @@ await fs.rm(path.resolve(process.cwd(), E2E_FIXTURES_PATH), { force: true });
 const { generateOpaqueToken } = await import('../../server/lib/tokens.js');
 const {
   addMembership,
+  createAuditLog,
   createClinic,
   createConsultation,
   createDepartment,
@@ -327,6 +328,81 @@ await createConsultation({
 await createLabTest({ clinicId: clinicLab.id, name: 'Complete Blood Count', code: 'CBC' });
 await createLabTest({ clinicId: clinicLab.id, name: 'Lipid Profile', code: 'LIPID' });
 
+// Phase 9 fixtures live in their own clinic with no operational activity so
+// analytics empty states and the insufficient-forecast state can be asserted
+// before the walk-in test creates real queue activity.
+const clinicAnalytics = await createClinic({
+  slug: 'e2e-analytics-clinic',
+  name: 'E2E Analytics Clinic',
+  displayName: 'E2E Analytics Clinic',
+});
+
+const analyticsAdmin = await createUser({
+  email: 'analyticsadmin@e2e.opdflow.local',
+  name: 'E2E Analytics Admin',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: analyticsAdmin.id,
+  clinicId: clinicAnalytics.id,
+  role: 'CLINIC_ADMIN',
+  displayName: 'E2E Analytics Admin',
+  isPrimary: true,
+});
+await setActiveClinic(analyticsAdmin.id, clinicAnalytics.id);
+
+const analyticsDoctorUser = await createUser({
+  email: 'analyticsdoctor@e2e.opdflow.local',
+  name: 'E2E Analytics Doctor',
+  password: E2E_PASSWORD,
+});
+const analyticsDoctorMembership = await addMembership({
+  userId: analyticsDoctorUser.id,
+  clinicId: clinicAnalytics.id,
+  role: 'DOCTOR',
+  title: 'General Physician',
+  displayName: 'E2E Analytics Doctor',
+  isPrimary: true,
+});
+const analyticsDoctorProfile = await createDoctorProfile({
+  clinicId: clinicAnalytics.id,
+  membershipId: analyticsDoctorMembership.id,
+  specialty: 'General Practice',
+  registrationNumber: 'NMC-E2E-ANALYTICS',
+  consultationMinutes: 15,
+});
+for (let dayOfWeek = 0; dayOfWeek < 7; dayOfWeek += 1) {
+  await createDoctorAvailability({
+    clinicId: clinicAnalytics.id,
+    doctorId: analyticsDoctorProfile.id,
+    dayOfWeek,
+    startTime: new Date('1970-01-01T09:00:00.000Z'),
+    endTime: new Date('1970-01-01T13:00:00.000Z'),
+    slotMinutes: 15,
+  });
+}
+await setActiveClinic(analyticsDoctorUser.id, clinicAnalytics.id);
+
+await createAuditLog({
+  clinicId: clinicAnalytics.id,
+  actorUserId: analyticsAdmin.id,
+  action: 'clinic.created',
+});
+
+const analyticsDepartment = await createDepartment({
+  clinicId: clinicAnalytics.id,
+  name: 'General Medicine',
+  code: 'GENMED',
+});
+await createService({
+  clinicId: clinicAnalytics.id,
+  departmentId: analyticsDepartment.id,
+  name: 'General consultation',
+  code: 'GENCONS',
+  defaultDurationMinutes: 30,
+  price: '500.00',
+});
+
 const generalMedicine = await createDepartment({
   clinicId: clinicA.id,
   name: 'General Medicine',
@@ -346,10 +422,17 @@ const fixtures = {
   clinicA: { id: clinicA.id, slug: clinicA.slug, displayName: clinicA.displayName },
   clinicB: { id: clinicB.id, slug: clinicB.slug, displayName: clinicB.displayName },
   clinicLab: { id: clinicLab.id, slug: clinicLab.slug, displayName: clinicLab.displayName },
+  clinicAnalytics: {
+    id: clinicAnalytics.id,
+    slug: clinicAnalytics.slug,
+    displayName: clinicAnalytics.displayName,
+  },
   platformAdmin: { email: 'platform@e2e.opdflow.local', name: 'E2E Platform Admin' },
   admin: { email: 'admin@e2e.opdflow.local', name: 'E2E Admin' },
   panelDoctor: { email: 'doctor@e2e.opdflow.local', name: 'E2E Panel Doctor' },
   labDoctor: { email: 'labdoctor@e2e.opdflow.local', name: 'E2E Lab Doctor' },
+  analyticsAdmin: { email: 'analyticsadmin@e2e.opdflow.local', name: 'E2E Analytics Admin' },
+  analyticsDoctor: { email: 'analyticsdoctor@e2e.opdflow.local', name: 'E2E Analytics Doctor' },
   labReception: { email: 'labreception@e2e.opdflow.local', name: 'E2E Lab Reception' },
   labTech: { email: 'labtech@e2e.opdflow.local', name: 'E2E Lab Tech' },
   labPatient: {
