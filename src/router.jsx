@@ -60,6 +60,12 @@ const PlatformRealtimePage = lazy(() =>
   import('./pages/platform/PlatformRealtimePage.jsx').then((module) => ({ default: module.PlatformRealtimePage })),
 );
 const LabPage = lazy(() => import('./pages/app/LabPage.jsx').then((module) => ({ default: module.LabPage })));
+const AnalyticsPage = lazy(() =>
+  import('./pages/app/AnalyticsPage.jsx').then((module) => ({ default: module.AnalyticsPage })),
+);
+const ClinicAuditPage = lazy(() =>
+  import('./pages/app/ClinicAuditPage.jsx').then((module) => ({ default: module.ClinicAuditPage })),
+);
 const SharePage = lazy(() => import('./pages/SharePage.jsx').then((module) => ({ default: module.SharePage })));
 const DisplayPage = lazy(() =>
   import('./pages/DisplayPage.jsx').then((module) => ({ default: module.DisplayPage })),
@@ -88,6 +94,8 @@ export const router = createBrowserRouter([
       { path: 'consultations', element: loaded(<ConsultationsPage />) },
       { path: 'consultations/:id', element: loaded(<ConsultationDetailPage />) },
       { path: 'lab', element: loaded(<LabPage />) },
+      { path: 'analytics', element: loaded(<AnalyticsPage />) },
+      { path: 'audit', element: loaded(<ClinicAuditPage />) },
       { path: 'staff', element: loaded(<StaffPage />) },
       { path: 'settings', element: loaded(<SettingsPage />) },
       { path: 'doctor', element: loaded(<DoctorPage />) },

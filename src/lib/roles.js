@@ -27,6 +27,9 @@ const DOCUMENT_VIEW_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTI
 const DOCUMENT_UPLOAD_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST', 'LAB_TECHNICIAN']);
 const DOCUMENT_SHARE_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR']);
 const DOCUMENT_DELETE_ANY_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR']);
+const ANALYTICS_READ_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR']);
+const ANALYTICS_EXPORT_ROLES = new Set(['CLINIC_ADMIN']);
+const CLINIC_AUDIT_READ_ROLES = new Set(['CLINIC_ADMIN']);
 
 export const DOCUMENT_KINDS = Object.freeze([
   'LAB_REPORT',
@@ -139,6 +142,18 @@ export function canUploadDocuments(role) {
 
 export function canShareDocuments(role) {
   return DOCUMENT_SHARE_ROLES.has(role);
+}
+
+export function canReadAnalytics(role) {
+  return ANALYTICS_READ_ROLES.has(role);
+}
+
+export function canExportAnalytics(role) {
+  return ANALYTICS_EXPORT_ROLES.has(role);
+}
+
+export function canReadClinicAudit(role) {
+  return CLINIC_AUDIT_READ_ROLES.has(role);
 }
 
 export function canDeleteDocument(role, document, userId) {

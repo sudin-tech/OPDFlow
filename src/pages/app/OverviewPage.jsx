@@ -8,7 +8,14 @@ import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { useMe } from '../../features/auth/use-me.js';
 import { useClock } from '../../lib/use-clock.js';
 import { clinicStatusLabel, formatClinicDate, roleLabel } from '../../lib/format.js';
-import { canReadAppointments, canReadClinical, canReadPatients, canReadQueue } from '../../lib/roles.js';
+import {
+  canReadAnalytics,
+  canReadAppointments,
+  canReadClinicAudit,
+  canReadClinical,
+  canReadPatients,
+  canReadQueue,
+} from '../../lib/roles.js';
 
 const STATUS_TONES = {
   ACTIVE: 'success',
@@ -49,6 +56,8 @@ export function OverviewPage() {
   const canOpenAppointments = canReadAppointments(activeClinic.role);
   const canOpenQueue = canReadQueue(activeClinic.role);
   const canOpenConsultations = canReadClinical(activeClinic.role);
+  const canOpenAnalytics = canReadAnalytics(activeClinic.role);
+  const canOpenAudit = canReadClinicAudit(activeClinic.role);
   const clinicDate = formatClinicDate(now, timeZone);
   const unavailableReason =
     activeClinic.membershipStatus !== 'ACTIVE'
@@ -81,6 +90,7 @@ export function OverviewPage() {
           <h2 id="operations-heading" className="text-section font-semibold text-text">
             Today
           </h2>
+          <div className="flex min-w-0 flex-col gap-6">
           {canOpenPatients || canOpenAppointments || canOpenQueue || canOpenConsultations ? (
             <Card className="divide-y divide-border overflow-hidden">
               {canOpenQueue ? (
@@ -142,6 +152,42 @@ export function OverviewPage() {
               description="Patient records, appointments, and the queue are available to clinic admins, doctors, nurses, and receptionists. Clinical consultations are available to doctors and nurses."
             />
           )}
+          {canOpenAnalytics || canOpenAudit ? (
+            <div className="flex min-w-0 flex-col gap-3">
+              <h2 id="reporting-heading" className="text-section font-semibold text-text">
+                Reporting and history
+              </h2>
+              <Card className="divide-y divide-border overflow-hidden">
+                {canOpenAnalytics ? (
+                  <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <h3 className="text-body font-semibold text-text">Analytics</h3>
+                      <p className="mt-0.5 text-body-sm text-text-muted">
+                        Clinic-wide aggregates, wait percentiles, service mix, and labelled projections from real records.
+                      </p>
+                    </div>
+                    <Button asChild variant="secondary" size="sm" className="shrink-0 self-start sm:self-auto">
+                      <Link to="/app/analytics">Open analytics</Link>
+                    </Button>
+                  </div>
+                ) : null}
+                {canOpenAudit ? (
+                  <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <h3 className="text-body font-semibold text-text">Audit log</h3>
+                      <p className="mt-0.5 text-body-sm text-text-muted">
+                        Recorded clinic changes with actor and time, without secrets or clinical content.
+                      </p>
+                    </div>
+                    <Button asChild variant="secondary" size="sm" className="shrink-0 self-start sm:self-auto">
+                      <Link to="/app/audit">Open audit log</Link>
+                    </Button>
+                  </div>
+                ) : null}
+              </Card>
+            </div>
+          ) : null}
+          </div>
         </section>
 
         <Card className="flex flex-col">

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  BarChart3,
   CalendarDays,
   ChevronDown,
   ClipboardList,
@@ -12,6 +13,7 @@ import {
   LogOut,
   Menu,
   MonitorPlay,
+  ScrollText,
   Settings,
   ShieldCheck,
   Stethoscope,
@@ -40,7 +42,9 @@ import { SESSION_ACTIVE_KEY } from '../../features/auth/navigation.js';
 import { cn } from '../../lib/cn.js';
 import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
 import {
+  canReadAnalytics,
   canReadAppointments,
+  canReadClinicAudit,
   canReadClinical,
   canReadLab,
   canReadPatients,
@@ -86,6 +90,8 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
   const canOpenQueue = canReadQueue(role);
   const canOpenConsultations = canReadClinical(role);
   const canOpenLab = canReadLab(role);
+  const canOpenAnalytics = canReadAnalytics(role);
+  const canOpenAudit = canReadClinicAudit(role);
   const isPlatformAdmin = user.platformRole === 'SUPER_ADMIN';
 
   return (
@@ -147,6 +153,22 @@ function SidebarContent({ data, onNavigate, onSignOut, signingOut }) {
               <NavLink to="/app/lab" onClick={onNavigate} className={navLinkClass}>
                 <FlaskConical aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
                 Lab
+              </NavLink>
+            </li>
+          ) : null}
+          {canOpenAnalytics ? (
+            <li>
+              <NavLink to="/app/analytics" onClick={onNavigate} className={navLinkClass}>
+                <BarChart3 aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Analytics
+              </NavLink>
+            </li>
+          ) : null}
+          {canOpenAudit ? (
+            <li>
+              <NavLink to="/app/audit" onClick={onNavigate} className={navLinkClass}>
+                <ScrollText aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+                Audit log
               </NavLink>
             </li>
           ) : null}
@@ -250,6 +272,10 @@ function AppLayoutInner() {
                   ? 'Consultations'
               : location.pathname.startsWith('/app/lab')
                 ? 'Lab'
+              : location.pathname.startsWith('/app/analytics')
+                ? 'Analytics'
+              : location.pathname.startsWith('/app/audit')
+                ? 'Audit log'
               : location.pathname.startsWith('/app/staff')
               ? 'Staff'
               : location.pathname.startsWith('/app/settings')

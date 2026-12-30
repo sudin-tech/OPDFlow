@@ -27,8 +27,8 @@ export function SettingsAudit({ clinicId, timeZone = 'Asia/Kathmandu' }) {
         <div>
           <CardTitle>Clinic audit log</CardTitle>
           <p className="mt-1 text-body-sm text-text-muted">
-            Recorded changes to clinic settings, staff, invitations, and doctor availability. Secrets and clinical
-            content are never stored here.
+            Recorded changes across the clinic: settings, staff, invitations, appointments, queue, lab, documents,
+            and doctor availability. Secrets and clinical content are never stored here.
           </p>
         </div>
         {pagination ? (
