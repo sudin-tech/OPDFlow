@@ -22,6 +22,7 @@ import { doctorRouter } from './modules/doctor/doctor.routes.js';
 import { patientsRouter } from './modules/patients/patients.routes.js';
 import { appointmentsRouter } from './modules/appointments/appointments.routes.js';
 import { queueRouter } from './modules/queue/queue.routes.js';
+import { consultationsRouter } from './modules/consultations/consultations.routes.js';
 import { getStorage } from './lib/storage/index.js';
 
 export function createApp() {
@@ -64,6 +65,7 @@ export function createApp() {
   apiRouter.use(patientsRouter);
   apiRouter.use(appointmentsRouter);
   apiRouter.use(queueRouter);
+  apiRouter.use(consultationsRouter);
   app.use('/api', apiRouter);
 
   app.use(notFoundHandler);

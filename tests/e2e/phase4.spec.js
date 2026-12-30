@@ -150,8 +150,10 @@ test('clinic admin invites a doctor, the doctor accepts and manages profile and 
     await inviteePage.getByLabel(/^Password \(required\)$/).fill(doctorPassword);
     await inviteePage.getByRole('button', { name: 'Sign in' }).click();
     await expect(inviteePage).toHaveURL(/\/app$/);
-    await expect(inviteePage.getByText(`${fixtures.clinicA.displayName},`)).toBeVisible();
-    await expect(inviteePage.locator('#main-content').getByText('Doctor', { exact: true })).toBeVisible();
+    await expect(
+      inviteePage.getByRole('navigation', { name: 'Breadcrumb' }).getByText(fixtures.clinicA.displayName),
+    ).toBeVisible();
+    await expect(inviteePage.locator('#main-content').getByText(/, Doctor$/)).toBeVisible();
 
     await inviteePage.getByRole('link', { name: 'Doctor settings' }).click();
     await expect(inviteePage).toHaveURL(/\/app\/doctor$/);

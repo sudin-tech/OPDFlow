@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle } from 'lucide-react';
 import { Button } from '../../components/ui/Button.jsx';
@@ -89,6 +89,7 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
     activeClinic.status === 'ACTIVE';
 
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState('');
   const [doctorFilter, setDoctorFilter] = useState('');
@@ -176,6 +177,8 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
     queryClient.invalidateQueries({ queryKey: ['queue-estimate', clinicId] });
     queryClient.invalidateQueries({ queryKey: ['appointments', clinicId] });
     queryClient.invalidateQueries({ queryKey: ['patient-timeline', clinicId] });
+    queryClient.invalidateQueries({ queryKey: ['consultations', clinicId] });
+    queryClient.invalidateQueries({ queryKey: ['consultation', clinicId] });
   }
 
   async function handleManualRefresh() {
@@ -205,6 +208,9 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
         description: `Token ${variables.tokenNumber ?? entry.tokenNumber ?? ''} was ${TRANSITION_VERBS[variables.action]}.${doctorName}`,
         tone: 'success',
       });
+      if (variables.action === 'start' && role === 'DOCTOR' && response?.consultation?.id) {
+        navigate(`/app/consultations/${response.consultation.id}`);
+      }
     },
     onError: (error, variables) => {
       const stale =

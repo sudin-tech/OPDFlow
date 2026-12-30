@@ -414,9 +414,11 @@ test('doctor sees the limited doctor view and can call, start, and complete thei
     await queueRow(doctorPage, patientName)
       .getByRole('button', { name: `Start consultation for ${patientName}, token ${token}` })
       .click();
-    await expect(doctorPage.getByText('Consultation started', { exact: true }).last()).toBeVisible();
-    await expect(queueRow(doctorPage, patientName)).toContainText('In consultation');
+    await expect(doctorPage).toHaveURL(/\/app\/consultations\/[0-9a-f-]+$/);
+    await expect(doctorPage.getByRole('heading', { level: 1, name: patientName })).toBeVisible();
 
+    await openQueueFromOverview(doctorPage);
+    await expect(queueRow(doctorPage, patientName)).toContainText('In consultation');
     await queueRow(doctorPage, patientName)
       .getByRole('button', { name: `Complete for ${patientName}, token ${token}` })
       .click();

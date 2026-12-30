@@ -645,9 +645,16 @@ describe('queue module', () => {
       assignedDoctorId: fx.doctorA1.profile.id,
     });
     expect(started.body.entry.startedAt).toBeTruthy();
+    expect(started.body.consultation).toMatchObject({
+      queueEntryId: id,
+      status: 'IN_PROGRESS',
+      doctorId: fx.doctorA1.profile.id,
+    });
     expect(publishMessages().map((message) => message.event)).toEqual([
       'queue.entry.updated',
       'queue.entry.updated',
+      'consultation.started',
+      'consultation.started',
     ]);
 
     const completed = await nurse

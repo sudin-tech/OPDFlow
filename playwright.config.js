@@ -47,10 +47,12 @@ export default defineConfig({
           },
         },
         {
-          command: `npm run dev:web -- --port ${E2E_WEB_PORT} --strictPort`,
+          // E2E runs against the production bundle so cold Vite transforms do
+          // not dominate test timing under constrained local resources.
+          command: `npm run build && npm run preview:web -- --port ${E2E_WEB_PORT} --strictPort`,
           url: WEB_URL,
           reuseExistingServer: false,
-          timeout: 120000,
+          timeout: 180000,
           env: {
             ...process.env,
             VITE_SUPABASE_URL: serverEnv.VITE_SUPABASE_URL,

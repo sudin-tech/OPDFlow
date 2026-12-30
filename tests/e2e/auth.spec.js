@@ -33,7 +33,9 @@ test('sign in, refuse a wrong password, switch clinic, handle expiry, and sign o
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
-  await expect(page.getByText(`${fixtures.clinicA.displayName},`)).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(fixtures.clinicA.displayName),
+  ).toBeVisible();
 
   // Switch active clinic from the sidebar; the server persists it across reloads.
   const switcherTrigger = page.getByRole('button', {
@@ -45,7 +47,9 @@ test('sign in, refuse a wrong password, switch clinic, handle expiry, and sign o
   await expect(
     page.getByRole('button', { name: `Active clinic: ${fixtures.clinicB.displayName}. Change clinic` }),
   ).toBeVisible();
-  await expect(page.getByText(`${fixtures.clinicB.displayName},`)).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(fixtures.clinicB.displayName),
+  ).toBeVisible();
   await expect(page.getByText('Clinic admin').first()).toBeVisible();
   await page.reload();
   await expect(
@@ -160,7 +164,9 @@ test('new invitee sees clinic and role, creates an account, and signs in', async
   await page.getByLabel(/^Password \(required\)$/).fill(invitee.password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByText(`${fixtures.clinicA.displayName},`)).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(fixtures.clinicA.displayName),
+  ).toBeVisible();
   await expect(page.getByText('Triage nurse').or(page.getByText('Nurse')).first()).toBeVisible();
 });
 
@@ -173,7 +179,9 @@ test('signed-in existing user joins a second clinic without a password', async (
   await expect(
     page.getByRole('button', { name: `Active clinic: ${fixtures.clinicB.displayName}. Change clinic` }),
   ).toBeVisible();
-  await expect(page.getByText(`${fixtures.clinicB.displayName},`)).toBeVisible();
+  await expect(
+    page.getByRole('navigation', { name: 'Breadcrumb' }).getByText(fixtures.clinicB.displayName),
+  ).toBeVisible();
   await expect(page.getByText('Receptionist').first()).toBeVisible();
 });
 

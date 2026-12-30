@@ -266,6 +266,8 @@ On route change, clinic switch, logout, invitation acceptance that changes membe
 
 **Queue surface:** `/app/queue` subscribes to `clinic:{clinicId}:queue` with the existing queue event types (`queue.entry.created|called|updated|skipped|reentered|completed`, `queue.allocation.updated`; no new event types were added) and invalidates queue list/counters/detail/estimate/appointments/patient/timeline keys. Queue list polls every 8 seconds, counters every 15 seconds, and the wait tick every 10 seconds, all paused while the channel is `live`. The status strip shows live/reconnecting/offline plus the last successful refresh time; no patient data is broadcast.
 
+**Phase 7 clinical/lab implementation:** consultation mutations enqueue `consultation.started|updated|completed` rows in-transaction on `clinic:{clinicId}:clinical` and `clinic:{clinicId}:doctor:{doctorId}` with only `doctorId`, `appointmentId`, `queueEntryId`, `status`, and entity `version`; lab order create/cancel enqueue `lab.order.created|updated` on `clinic:{clinicId}:lab` and the doctor topic with only `{ priority, status }`. Prescription content is never published or audited beyond counts/IDs. `ConsultationDetailPage` subscribes to the clinical and doctor topics through `useRealtimeChannel()` and invalidates its consultation/prescription/lab-order query keys, with polling fallback while not live.
+
 ## 7. Presence
 
 - Topic `clinic:{clinicId}:presence`. Clients track presence state with `{ userId, displayName, appRole, joinedAt }`; the payload is staff metadata only, not PHI.

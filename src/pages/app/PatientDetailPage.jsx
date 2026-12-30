@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router';
-import { ArrowLeft, CalendarDays, Pencil } from 'lucide-react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router';
+import { ArrowLeft, CalendarDays, ClipboardList, Pencil } from 'lucide-react';
 import { Badge } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card.jsx';
@@ -9,11 +9,13 @@ import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { ErrorState } from '../../components/ui/ErrorState.jsx';
 import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { SkeletonText } from '../../components/ui/Skeleton.jsx';
+import { useToast } from '../../components/ui/Toast.jsx';
 import { useMe } from '../../features/auth/use-me.js';
 import {
   appointmentStatusLabel,
   appointmentStatusTone,
 } from '../../features/appointments/appointment-labels.js';
+import { createConsultation } from '../../features/consultations/consultations-api.js';
 import { PatientFormDialog } from '../../features/patients/PatientFormDialog.jsx';
 import { fetchPatient, fetchPatientTimeline } from '../../features/patients/patients-api.js';
 import {
@@ -36,9 +38,11 @@ import {
 } from '../../lib/format.js';
 import {
   canManagePatients,
+  canReadClinical,
   canReadPatients,
   canSeePatientAllergies,
   canViewPatientTimeline,
+  canWriteClinical,
 } from '../../lib/roles.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
@@ -210,7 +214,7 @@ function displayValue(value) {
   return String(value);
 }
 
-function TimelineSections({ timeline, timeZone }) {
+function TimelineSections({ timeline, timeZone, role }) {
   const appointments = timeline?.appointments || [];
   const queueVisits = timeline?.queueVisits || [];
   const documents = timeline?.documents || [];
@@ -390,9 +394,16 @@ function TimelineSections({ timeline, timeZone }) {
                             : ''}
                         </p>
                       </div>
-                      <Badge tone={CONSULTATION_STATUS_TONES[consultation.status] || 'neutral'}>
-                        {consultationStatusLabel(consultation.status)}
-                      </Badge>
+                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                        <Badge tone={CONSULTATION_STATUS_TONES[consultation.status] || 'neutral'}>
+                          {consultationStatusLabel(consultation.status)}
+                        </Badge>
+                        {canReadClinical(role) ? (
+                          <Button asChild variant="secondary" size="sm">
+                            <Link to={`/app/consultations/${consultation.id}`}>Open workspace</Link>
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                     <dl className="mt-3 grid gap-x-8 gap-y-3 sm:grid-cols-2">
                       <DetailItem label="Chief complaint">
@@ -429,9 +440,39 @@ function TimelineSections({ timeline, timeZone }) {
 
 function PatientRecord({ clinicId, clinicDisplayName, timeZone, role, patientId }) {
   const [editOpen, setEditOpen] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { toast } = useToast();
   const canEdit = canManagePatients(role) || role === 'DOCTOR';
+  const canStartConsultation = canWriteClinical(role);
   const showTimeline = canViewPatientTimeline(role);
   const todayKey = toDateKey(new Date(), timeZone);
+
+  const startConsultationMutation = useMutation({
+    mutationFn: () => createConsultation({ patientId }),
+    onSuccess: (data) => {
+      const consultation = data?.consultation;
+      if (!consultation?.id) return;
+      queryClient.invalidateQueries({ queryKey: ['consultations', clinicId] });
+      queryClient.invalidateQueries({ queryKey: ['patient-timeline', clinicId, patientId] });
+      queryClient.invalidateQueries({ queryKey: ['patient-timeline', clinicId] });
+      queryClient.invalidateQueries({ queryKey: ['queue', clinicId] });
+      queryClient.invalidateQueries({ queryKey: ['queue-counters', clinicId] });
+      toast({
+        title: 'Consultation started',
+        description: 'The clinical workspace is ready for this visit.',
+        tone: 'success',
+      });
+      navigate(`/app/consultations/${consultation.id}`);
+    },
+    onError: (error) => {
+      toast({
+        title: 'Consultation could not be started',
+        description: actionErrorMessage(error, 'The consultation could not be started.'),
+        tone: 'danger',
+      });
+    },
+  });
 
   const patientQuery = useQuery({
     queryKey: ['patient', clinicId, patientId],
@@ -456,8 +497,17 @@ function PatientRecord({ clinicId, clinicDisplayName, timeZone, role, patientId 
           All patients
         </Link>
       </Button>
+      {patient && canStartConsultation ? (
+        <Button
+          onClick={() => startConsultationMutation.mutate()}
+          loading={startConsultationMutation.isPending}
+        >
+          <ClipboardList aria-hidden="true" className="size-4" />
+          Start consultation
+        </Button>
+      ) : null}
       {patient && canEdit ? (
-        <Button onClick={() => setEditOpen(true)}>
+        <Button variant={canStartConsultation ? 'secondary' : 'primary'} onClick={() => setEditOpen(true)}>
           <Pencil aria-hidden="true" className="size-4" />
           {role === 'DOCTOR' ? 'Edit allergies' : 'Edit details'}
         </Button>
@@ -639,7 +689,7 @@ function PatientRecord({ clinicId, clinicDisplayName, timeZone, role, patientId 
                 retrying={timelineQuery.isFetching}
               />
             ) : (
-              <TimelineSections timeline={timelineQuery.data?.timeline} timeZone={timeZone} />
+              <TimelineSections timeline={timelineQuery.data?.timeline} timeZone={timeZone} role={role} />
             )}
           </CardContent>
         </Card>

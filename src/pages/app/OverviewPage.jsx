@@ -8,7 +8,7 @@ import { PageHeader } from '../../components/ui/PageHeader.jsx';
 import { useMe } from '../../features/auth/use-me.js';
 import { useClock } from '../../lib/use-clock.js';
 import { clinicStatusLabel, formatClinicDate, roleLabel } from '../../lib/format.js';
-import { canReadAppointments, canReadPatients, canReadQueue } from '../../lib/roles.js';
+import { canReadAppointments, canReadClinical, canReadPatients, canReadQueue } from '../../lib/roles.js';
 
 const STATUS_TONES = {
   ACTIVE: 'success',
@@ -48,6 +48,7 @@ export function OverviewPage() {
   const canOpenPatients = canReadPatients(activeClinic.role);
   const canOpenAppointments = canReadAppointments(activeClinic.role);
   const canOpenQueue = canReadQueue(activeClinic.role);
+  const canOpenConsultations = canReadClinical(activeClinic.role);
   const clinicDate = formatClinicDate(now, timeZone);
   const unavailableReason =
     activeClinic.membershipStatus !== 'ACTIVE'
@@ -80,7 +81,7 @@ export function OverviewPage() {
           <h2 id="operations-heading" className="text-section font-semibold text-text">
             Today
           </h2>
-          {canOpenPatients || canOpenAppointments || canOpenQueue ? (
+          {canOpenPatients || canOpenAppointments || canOpenQueue || canOpenConsultations ? (
             <Card className="divide-y divide-border overflow-hidden">
               {canOpenQueue ? (
                 <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
@@ -92,6 +93,19 @@ export function OverviewPage() {
                   </div>
                   <Button asChild size="sm" className="shrink-0 self-start sm:self-auto">
                     <Link to="/app/queue">Open queue board</Link>
+                  </Button>
+                </div>
+              ) : null}
+              {canOpenConsultations ? (
+                <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h3 className="text-body font-semibold text-text">Consultations</h3>
+                    <p className="mt-0.5 text-body-sm text-text-muted">
+                      Start a visit, update clinical notes and vitals, prescribe, order labs, and complete consultations.
+                    </p>
+                  </div>
+                  <Button asChild variant="secondary" size="sm" className="shrink-0 self-start sm:self-auto">
+                    <Link to="/app/consultations">Open consultations</Link>
                   </Button>
                 </div>
               ) : null}
@@ -125,7 +139,7 @@ export function OverviewPage() {
           ) : (
             <EmptyState
               title="No clinic work surfaces for this role yet"
-              description="Patient records, appointments, and the queue are available to clinic admins, doctors, nurses, and receptionists. Lab and platform work surfaces arrive in later phases; nothing here is simulated."
+              description="Patient records, appointments, and the queue are available to clinic admins, doctors, nurses, and receptionists. Clinical consultations are available to doctors and nurses."
             />
           )}
         </section>

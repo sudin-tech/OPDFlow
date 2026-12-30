@@ -16,6 +16,9 @@ const QUEUE_START_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE']);
 const QUEUE_COMPLETE_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE']);
 const QUEUE_PRIORITY_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'NURSE', 'RECEPTIONIST']);
 const QUEUE_ALLOCATE_ROLES = new Set(['CLINIC_ADMIN', 'DOCTOR', 'RECEPTIONIST']);
+const CLINICAL_READ_ROLES = new Set(['DOCTOR', 'NURSE']);
+const CLINICAL_WRITE_ROLES = new Set(['DOCTOR']);
+const LAB_ORDER_CREATE_ROLES = new Set(['DOCTOR']);
 
 export function canReadPatients(role) {
   return PATIENT_READ_ROLES.has(role);
@@ -71,6 +74,19 @@ export function canChangeQueuePriority(role) {
 
 export function canAllocateQueue(role) {
   return QUEUE_ALLOCATE_ROLES.has(role);
+}
+
+export function canReadClinical(role) {
+  return CLINICAL_READ_ROLES.has(role);
+}
+
+/** Consultation edits, completion, and prescriptions are doctor-owned. */
+export function canWriteClinical(role) {
+  return CLINICAL_WRITE_ROLES.has(role);
+}
+
+export function canCreateLabOrders(role) {
+  return LAB_ORDER_CREATE_ROLES.has(role);
 }
 
 export function isDoctorRole(role) {

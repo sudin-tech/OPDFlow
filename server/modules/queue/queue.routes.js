@@ -62,6 +62,12 @@ import { parseWithSchema } from '../../lib/validation.js';
 import { withTenant } from '../../lib/with-tenant.js';
 import { requireAuth } from '../../middleware/authenticate.js';
 import { requirePermission } from '../../middleware/authorize.js';
+import {
+  completeLinkedConsultationForQueue,
+  serializeConsultationRow,
+  startConsultationForQueueEntry,
+  transitionAppointmentStatus,
+} from '../consultations/consultation-shared.js';
 
 export const queueRouter = Router();
 
@@ -1965,6 +1971,7 @@ queueRouter.post(
       const now = new Date();
       let events = [];
       let updatedRow = null;
+      let consultationRow = null;
 
       await withTenant(tenant, async (tx) => {
         const row = await lockQueueEntry(tx, tenant.clinicId, params.id);
@@ -2055,11 +2062,24 @@ queueRouter.post(
             doctorIds: [assignedDoctorId],
           })),
         );
+        if (isDoctor) {
+          consultationRow = await startConsultationForQueueEntry(tx, {
+            tenant,
+            queueRow: { ...updated, appointmentId: row.appointmentId ?? null },
+            now,
+            events,
+          });
+        }
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
       await publishRealtimeEvents(events);
-      res.json({ entry: await serializeRow(tenant.clinicId, updatedRow, now) });
+      res.json({
+        entry: await serializeRow(tenant.clinicId, updatedRow, now),
+        consultation: consultationRow
+          ? await serializeConsultationRow(tenant.clinicId, consultationRow)
+          : null,
+      });
     } catch (error) {
       next(error);
     }
@@ -2076,9 +2096,26 @@ queueRouter.post(
       const body = parseWithSchema(actionBodySchema, req.body ?? {}, 'Check the complete request.');
       const tenant = req.tenant;
       if (tenant.role === 'DOCTOR') requireDoctorId(tenant);
+      if (tenant.role === 'CLINIC_ADMIN') {
+        const activeConsultation = await prisma.consultation.findFirst({
+          where: {
+            clinicId: tenant.clinicId,
+            queueEntryId: params.id,
+            status: 'IN_PROGRESS',
+          },
+          select: { id: true },
+        });
+        if (activeConsultation) {
+          throw conflict(
+            'CONSULTATION_IN_PROGRESS',
+            'A doctor must complete the active consultation before this queue entry can be completed.',
+          );
+        }
+      }
       const now = new Date();
       let events = [];
       let updatedRow = null;
+      let consultationRow = null;
 
       await withTenant(tenant, async (tx) => {
         const row = await lockQueueEntry(tx, tenant.clinicId, params.id);
@@ -2141,11 +2178,49 @@ queueRouter.post(
           occurredAt: now,
           doctorIds: [row.assignedDoctorId],
         });
+        if (tenant.role !== 'CLINIC_ADMIN') {
+          consultationRow = await completeLinkedConsultationForQueue(tx, {
+            tenant,
+            queueEntryId: row.id,
+            now,
+            events,
+          });
+        }
+        if (row.appointmentId) {
+          const appointment = await tx.appointment.findFirst({
+            where: { id: row.appointmentId, clinicId: tenant.clinicId },
+            select: {
+              id: true,
+              doctorId: true,
+              scheduledStart: true,
+              scheduledEnd: true,
+              status: true,
+              version: true,
+            },
+          });
+          if (
+            appointment &&
+            ['CHECKED_IN', 'IN_CONSULTATION'].includes(appointment.status)
+          ) {
+            await transitionAppointmentStatus(tx, {
+              tenant,
+              appointment,
+              nextStatus: 'COMPLETED',
+              now,
+              events,
+            });
+          }
+        }
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
       await publishRealtimeEvents(events);
-      res.json({ entry: await serializeRow(tenant.clinicId, updatedRow, now) });
+      res.json({
+        entry: await serializeRow(tenant.clinicId, updatedRow, now),
+        consultation: consultationRow
+          ? await serializeConsultationRow(tenant.clinicId, consultationRow)
+          : null,
+      });
     } catch (error) {
       next(error);
     }

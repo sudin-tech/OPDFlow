@@ -110,6 +110,20 @@ await addMembership({
 });
 await setActiveClinic(resetUser.id, clinicA.id);
 
+const clinicalNurse = await createUser({
+  email: 'nurse@e2e.opdflow.local',
+  name: 'E2E Clinical Nurse',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: clinicalNurse.id,
+  clinicId: clinicA.id,
+  role: 'NURSE',
+  displayName: 'E2E Clinical Nurse',
+  isPrimary: true,
+});
+await setActiveClinic(clinicalNurse.id, clinicA.id);
+
 const suspendedUser = await createUser({
   email: 'suspended@e2e.opdflow.local',
   name: 'Suspended Nurse',
@@ -242,6 +256,7 @@ const fixtures = {
   reception: { email: 'reception@e2e.opdflow.local', name: 'E2E Reception' },
   switcher: { email: 'switcher@e2e.opdflow.local', name: 'E2E Switcher' },
   resetUser: { email: 'reset@e2e.opdflow.local', name: 'Reset Nurse' },
+  clinicalNurse: { email: 'nurse@e2e.opdflow.local', name: 'E2E Clinical Nurse' },
   suspendedUser: { email: 'suspended@e2e.opdflow.local', name: 'Suspended Nurse' },
   joiner: { email: 'joiner@e2e.opdflow.local', name: 'Joiner', token: joinToken },
   invitee: {
