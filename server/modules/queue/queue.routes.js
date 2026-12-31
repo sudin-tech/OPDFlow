@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { writeAuditLog } from '../../lib/audit.js';
 import { loadClinicTimezone } from '../../lib/clinic-context.js';
+import { enqueueDisplayStateEvent } from '../../lib/display-state.js';
 import {
   clinicDateKey,
   clinicDateToUtcDate,
@@ -1272,6 +1273,9 @@ queueRouter.post(
               })),
             );
           }
+          events.push(
+            await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+          );
 
           const row = await tx.queueEntry.findUnique({
             where: { id: created.id },
@@ -1658,6 +1662,9 @@ queueRouter.post(
               })),
             );
           }
+          events.push(
+            await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+          );
 
           const row = await tx.queueEntry.findUnique({
             where: { id: created.id },
@@ -1849,6 +1856,7 @@ queueRouter.post(
       const tenant = req.tenant;
       const isDoctor = tenant.role === 'DOCTOR';
       if (isDoctor) requireDoctorId(tenant);
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -1945,6 +1953,7 @@ queueRouter.post(
             occurredAt: now,
             doctorIds: [assignedDoctorId],
           })),
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
         );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
@@ -1968,6 +1977,7 @@ queueRouter.post(
       const tenant = req.tenant;
       const isDoctor = tenant.role === 'DOCTOR';
       if (isDoctor) requireDoctorId(tenant);
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -2070,6 +2080,9 @@ queueRouter.post(
             events,
           });
         }
+        events.push(
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+        );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
@@ -2112,6 +2125,7 @@ queueRouter.post(
           );
         }
       }
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -2211,6 +2225,9 @@ queueRouter.post(
             });
           }
         }
+        events.push(
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+        );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
@@ -2236,6 +2253,7 @@ queueRouter.post(
       const params = parseWithSchema(paramsSchema, req.params, 'Queue entry not found.');
       const body = parseWithSchema(skipBodySchema, req.body ?? {}, 'Check the skip request.');
       const tenant = req.tenant;
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -2304,6 +2322,9 @@ queueRouter.post(
           occurredAt: now,
           doctorIds: [row.assignedDoctorId],
         });
+        events.push(
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+        );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
@@ -2324,6 +2345,7 @@ queueRouter.post(
       const params = parseWithSchema(paramsSchema, req.params, 'Queue entry not found.');
       const body = parseWithSchema(cancelBodySchema, req.body ?? {}, 'Check the cancellation details.');
       const tenant = req.tenant;
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -2386,6 +2408,9 @@ queueRouter.post(
           occurredAt: now,
           doctorIds: [row.assignedDoctorId],
         });
+        events.push(
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+        );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
@@ -2411,6 +2436,7 @@ queueRouter.patch(
       const body = parseWithSchema(priorityBodySchema, req.body ?? {}, 'Check the priority change.');
       const tenant = req.tenant;
       if (tenant.role === 'DOCTOR') requireDoctorId(tenant);
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -2484,6 +2510,9 @@ queueRouter.patch(
           occurredAt: now,
           doctorIds: [row.assignedDoctorId],
         });
+        events.push(
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+        );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
 
@@ -2622,6 +2651,7 @@ queueRouter.post(
             occurredAt: now,
             doctorIds,
           })),
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
         );
         updatedRow = await loadEntryAfterMutation(tx, tenant.clinicId, row.id);
       });
@@ -2954,6 +2984,9 @@ queueRouter.post(
             })),
           );
         }
+        events.push(
+          await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
+        );
 
         const row = await tx.queueEntry.findUnique({
           where: { id: created.id },

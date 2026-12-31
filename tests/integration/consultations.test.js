@@ -264,11 +264,29 @@ describe('consultations API', () => {
     expect(messages.map((message) => message.event)).toEqual([
       'queue.entry.updated',
       'queue.entry.updated',
+      'display.state.changed',
       'appointment.updated',
       'appointment.updated',
       'consultation.started',
       'consultation.started',
     ]);
+    const displayStarted = messages.find((message) => message.event === 'display.state.changed');
+    expect(displayStarted.topic).toBe(`clinic:${fx.clinicA.id}:display`);
+    // The fixture queue entry belongs to another clinic day, so the live display
+    // snapshot is empty; the event still proves the broadcast is clinic-scoped.
+    expect(Object.keys(displayStarted.payload.data).sort()).toEqual([
+      'currentRoom',
+      'currentToken',
+      'upcomingTokens',
+      'updatedAt',
+    ]);
+    expect(displayStarted.payload.data).toMatchObject({
+      currentToken: null,
+      currentRoom: null,
+      upcomingTokens: [],
+    });
+    expect(JSON.stringify(displayStarted)).not.toContain('Queue One');
+    expect(JSON.stringify(displayStarted)).not.toContain('9801111111');
     const consultationEvents = messages.filter((message) => message.event === 'consultation.started');
     expect(consultationEvents.map((message) => message.topic).sort()).toEqual(
       [
@@ -684,6 +702,7 @@ describe('consultations API', () => {
     expect(messages.map((message) => message.event)).toEqual([
       'queue.entry.completed',
       'queue.entry.completed',
+      'display.state.changed',
       'appointment.updated',
       'appointment.updated',
       'consultation.completed',
@@ -761,6 +780,7 @@ describe('consultations API', () => {
       'queue.entry.completed',
       'consultation.completed',
       'consultation.completed',
+      'display.state.changed',
     ]);
   });
 

@@ -19,12 +19,19 @@ const STATUS_META = {
   },
 };
 
+const STANDBY_META = {
+  label: 'Standby',
+  tone: 'neutral',
+  note: 'Polling the queue while other channels use the connection limit.',
+};
+
 /**
  * Quiet connection strip for the queue board. "Live" only shows after the
  * private channel reports SUBSCRIBED; every other state says polling is active.
  */
-export function QueueRealtimeStatus({ status, pollingSeconds }) {
-  const meta = STATUS_META[status] || STATUS_META[REALTIME_STATUS.OFFLINE];
+export function QueueRealtimeStatus({ status, pollingSeconds, standby = false }) {
+  const standbyActive = Boolean(standby) && status !== REALTIME_STATUS.LIVE;
+  const meta = standbyActive ? STANDBY_META : STATUS_META[status] || STATUS_META[REALTIME_STATUS.OFFLINE];
   const seconds = Math.max(1, Math.round(pollingSeconds));
   const pollingNote =
     status === REALTIME_STATUS.LIVE

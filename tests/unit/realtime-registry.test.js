@@ -132,6 +132,64 @@ describe('realtime registry', () => {
     expect(client.channels.every((channel) => channel.unsubscribed)).toBe(true);
   });
 
+  it('exposes capacity and standby topics and reports resolved standby state to onStatus', () => {
+    const client = createFakeClient();
+    const registry = createRealtimeRegistry({ getClient: () => client, isOnline: () => true });
+    expect(registry.getMaxActiveChannels()).toBe(MAX_ACTIVE_CHANNELS);
+    expect(registry.getStandbyTopics()).toEqual([]);
+
+    const topics = ['queue', 'appointments', 'presence', 'display'].map((name) => topic(name));
+    const observed = [];
+    const unsubs = topics.map((name) =>
+      registry.subscribe(name, {
+        onStatus: (status) => observed.push({ name, status, standby: registry.isStandby(name) }),
+      }),
+    );
+
+    expect(registry.getActiveTopicCount()).toBe(MAX_ACTIVE_CHANNELS);
+    for (const name of topics.slice(0, 3)) {
+      expect(observed.find((item) => item.name === name)).toEqual({
+        name,
+        status: REALTIME_STATUS.RECONNECTING,
+        standby: false,
+      });
+    }
+    // The fourth topic takes a slot; the least recently used active topic
+    // becomes standby and the new subscriber's initial onStatus already sees
+    // the post-rebalance state.
+    expect(observed.find((item) => item.name === topics[3])).toEqual({
+      name: topics[3],
+      status: REALTIME_STATUS.RECONNECTING,
+      standby: false,
+    });
+    expect(registry.isStandby(topics[0])).toBe(true);
+    expect(registry.isStandby(topics[3])).toBe(false);
+    expect(registry.getStandbyTopics()).toEqual([topics[0]]);
+    expect(observed.at(-2)).toEqual({
+      name: topics[0],
+      status: REALTIME_STATUS.RECONNECTING,
+      standby: true,
+    });
+    expect(observed.at(-1)).toEqual({
+      name: topics[3],
+      status: REALTIME_STATUS.RECONNECTING,
+      standby: false,
+    });
+    const promotedStatuses = [];
+    const unsubPromoted = registry.subscribe(topics[0], {
+      onStatus: (status) =>
+        promotedStatuses.push({ status, standby: registry.isStandby(topics[0]) }),
+    });
+    expect(promotedStatuses.at(-1)).toEqual({ status: REALTIME_STATUS.RECONNECTING, standby: false });
+    expect(registry.isStandby(topics[0])).toBe(false);
+    expect(registry.isStandby(topics[1])).toBe(true);
+    expect(registry.getStandbyTopics()).toEqual([topics[1]]);
+
+    unsubPromoted();
+    unsubs.forEach((unsubscribe) => unsubscribe());
+    registry.dispose();
+  });
+
   it('marks live only after SUBSCRIBED and resyncs on subscribe', () => {
     const client = createFakeClient();
     const registry = createRealtimeRegistry({ getClient: () => client, isOnline: () => true });

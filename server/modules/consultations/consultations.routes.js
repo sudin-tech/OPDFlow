@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { writeAuditLog } from '../../lib/audit.js';
 import { loadClinicTimezone } from '../../lib/clinic-context.js';
+import { enqueueDisplayStateEvent } from '../../lib/display-state.js';
 import { clinicDayRangeUtc, isValidDateKey } from '../../lib/clinic-time.js';
 import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors.js';
 import { Prisma } from '../../lib/prisma.js';
@@ -352,6 +353,7 @@ consultationsRouter.post(
       const body = parseWithSchema(startBodySchema, req.body ?? {}, 'Check the consultation request.');
       const tenant = req.tenant;
       const doctorId = requireDoctorOnly(tenant);
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let createdRow = null;
@@ -445,6 +447,7 @@ consultationsRouter.post(
                 occurredAt: now,
                 doctorIds: [doctorId],
               })),
+              await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
             );
           }
 
@@ -765,6 +768,7 @@ consultationsRouter.post(
       const body = parseWithSchema(completeBodySchema, req.body ?? {}, 'Check the complete request.');
       const tenant = req.tenant;
       const doctorId = requireDoctorOnly(tenant);
+      const timeZone = await loadClinicTimezone(tenant.clinicId);
       const now = new Date();
       let events = [];
       let updatedRow = null;
@@ -892,6 +896,7 @@ consultationsRouter.post(
                 occurredAt: now,
                 doctorIds: [queueRow.assignedDoctorId ?? doctorId],
               })),
+              await enqueueDisplayStateEvent(tx, { clinicId: tenant.clinicId, timeZone, now }),
             );
           }
         }

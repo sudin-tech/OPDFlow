@@ -19,12 +19,19 @@ const STATUS_META = {
   },
 };
 
+const STANDBY_META = {
+  label: 'Standby',
+  tone: 'neutral',
+  note: 'Polling consultations while other channels use the connection limit.',
+};
+
 /**
  * Connection strip for clinical surfaces. "Live" only appears once every
  * required private channel reports SUBSCRIBED; otherwise polling is active.
  */
-export function ConsultationRealtimeStatus({ status, pollingSeconds }) {
-  const meta = STATUS_META[status] || STATUS_META[REALTIME_STATUS.OFFLINE];
+export function ConsultationRealtimeStatus({ status, pollingSeconds, standby = false }) {
+  const standbyActive = Boolean(standby) && status !== REALTIME_STATUS.LIVE;
+  const meta = standbyActive ? STANDBY_META : STATUS_META[status] || STATUS_META[REALTIME_STATUS.OFFLINE];
   const seconds = Math.max(1, Math.round(pollingSeconds));
   const pollingNote =
     status === REALTIME_STATUS.LIVE

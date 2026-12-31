@@ -26,7 +26,7 @@ import { formatDateKey, toDateKey } from '../../lib/clinic-date.js';
 import { actionErrorMessage } from '../../lib/form-errors.js';
 import { formatClinicDate, formatClinicDateTime, formatClinicTime } from '../../lib/format.js';
 import { canReadClinical, canWriteClinical } from '../../lib/roles.js';
-import { realtimePollingInterval, useRealtimeChannel } from '../../lib/use-realtime-channel.js';
+import { realtimePollingInterval, useRealtimeTopicState } from '../../lib/use-realtime-channel.js';
 import { useClock } from '../../lib/use-clock.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
@@ -48,7 +48,7 @@ function ConsultationListCard({ activeClinic, role, todayKey }) {
   const canStart = canWriteClinical(role);
   const doctorId = role === 'DOCTOR' ? activeClinic.doctorId || null : null;
 
-  const clinicalStatus = useRealtimeChannel(canQuery ? `clinic:${clinicId}:clinical` : null, {
+  const clinical = useRealtimeTopicState(canQuery ? `clinic:${clinicId}:clinical` : null, {
     events: CONSULTATION_REALTIME_EVENTS,
     queryKeys: [
       ['consultations', clinicId],
@@ -57,7 +57,7 @@ function ConsultationListCard({ activeClinic, role, todayKey }) {
     ],
     enabled: canQuery,
   });
-  const doctorStatus = useRealtimeChannel(
+  const doctor = useRealtimeTopicState(
     canQuery && role === 'DOCTOR' && doctorId ? `clinic:${clinicId}:doctor:${doctorId}` : null,
     {
       events: CONSULTATION_REALTIME_EVENTS,
@@ -71,8 +71,9 @@ function ConsultationListCard({ activeClinic, role, todayKey }) {
   );
   const realtimeStatus =
     role === 'DOCTOR'
-      ? combineRealtimeStatus([clinicalStatus, doctorStatus])
-      : clinicalStatus;
+      ? combineRealtimeStatus([clinical.status, doctor.status])
+      : clinical.status;
+  const realtimeStandby = role === 'DOCTOR' ? clinical.standby || doctor.standby : clinical.standby;
 
   const doctorsQuery = useQuery({
     queryKey: ['appointment-doctors', clinicId],
@@ -140,6 +141,7 @@ function ConsultationListCard({ activeClinic, role, todayKey }) {
           <CardTitle>Consultation schedule</CardTitle>
           <ConsultationRealtimeStatus
             status={realtimeStatus}
+            standby={realtimeStandby}
             pollingSeconds={CONSULTATION_POLL_MS / 1000}
           />
         </CardHeader>

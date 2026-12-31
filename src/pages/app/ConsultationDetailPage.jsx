@@ -54,7 +54,7 @@ import {
   canReadClinical,
   canWriteClinical,
 } from '../../lib/roles.js';
-import { realtimePollingInterval, useRealtimeChannel } from '../../lib/use-realtime-channel.js';
+import { realtimePollingInterval, useRealtimeTopicState } from '../../lib/use-realtime-channel.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
 const CONSULTATION_POLL_MS = 8_000;
@@ -155,6 +155,7 @@ function ConsultationWorkspace({
   timeZone,
   clinicDisplayName,
   realtimeStatus,
+  realtimeStandby,
   pollingSeconds,
   onRefresh,
   refreshing,
@@ -498,7 +499,11 @@ function ConsultationWorkspace({
         <Card>
           <CardHeader>
             <CardTitle>Visit flow</CardTitle>
-            <ConsultationRealtimeStatus status={realtimeStatus} pollingSeconds={pollingSeconds} />
+            <ConsultationRealtimeStatus
+              status={realtimeStatus}
+              standby={realtimeStandby}
+              pollingSeconds={pollingSeconds}
+            />
           </CardHeader>
           <CardContent>
             <FlowRail
@@ -768,7 +773,7 @@ export function ConsultationDetailPage() {
     activeClinic.membershipStatus === 'ACTIVE' &&
     activeClinic.status === 'ACTIVE';
 
-  const clinicalStatus = useRealtimeChannel(canQuery ? `clinic:${clinicId}:clinical` : null, {
+  const clinical = useRealtimeTopicState(canQuery ? `clinic:${clinicId}:clinical` : null, {
     events: CONSULTATION_REALTIME_EVENTS,
     queryKeys: [
       ['consultation', clinicId],
@@ -777,7 +782,7 @@ export function ConsultationDetailPage() {
     ],
     enabled: canQuery,
   });
-  const doctorStatus = useRealtimeChannel(
+  const doctor = useRealtimeTopicState(
     canQuery && role === 'DOCTOR' && doctorId ? `clinic:${clinicId}:doctor:${doctorId}` : null,
     {
       events: CONSULTATION_REALTIME_EVENTS,
@@ -791,8 +796,10 @@ export function ConsultationDetailPage() {
   );
   const realtimeStatus =
     role === 'DOCTOR' && doctorId
-      ? combineRealtimeStatus([clinicalStatus, doctorStatus])
-      : clinicalStatus;
+      ? combineRealtimeStatus([clinical.status, doctor.status])
+      : clinical.status;
+  const realtimeStandby =
+    role === 'DOCTOR' && doctorId ? clinical.standby || doctor.standby : clinical.standby;
 
   const consultationQuery = useQuery({
     queryKey: ['consultation', clinicId, id],
@@ -967,6 +974,7 @@ export function ConsultationDetailPage() {
       timeZone={timeZone}
       clinicDisplayName={activeClinic.displayName}
       realtimeStatus={realtimeStatus}
+      realtimeStandby={realtimeStandby}
       pollingSeconds={CONSULTATION_POLL_MS / 1000}
       onRefresh={() => consultationQuery.refetch()}
       refreshing={consultationQuery.isFetching && !consultationQuery.isPending}

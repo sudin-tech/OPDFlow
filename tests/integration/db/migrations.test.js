@@ -46,6 +46,7 @@ describe('migrations from a clean local database', () => {
         '20261225090000_phase6_queue_engine',
         '20261226090000_phase8_documents_lab',
         '20261227090000_phase9_analytics',
+        '20261231090000_phase10_display_state',
       ]);
 
       const tables = await client.query(`

@@ -228,8 +228,11 @@ export async function createQueueEntry({
   waitingSince = new Date('2026-12-20T02:00:00.000Z'),
   version = 1,
   reentryOfId = null,
+  departmentId = null,
   serviceId = null,
   carriedWaitSeconds = 0,
+  calledAt = null,
+  startedAt = null,
 }) {
   return prisma.queueEntry.create({
     data: {
@@ -246,8 +249,11 @@ export async function createQueueEntry({
       waitingSince,
       version,
       reentryOfId,
+      departmentId,
       serviceId,
       carriedWaitSeconds,
+      calledAt,
+      startedAt,
     },
   });
 }

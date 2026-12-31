@@ -17,6 +17,7 @@ import { EmptyState } from '../../components/ui/EmptyState.jsx';
 import { Sheet, SheetContent } from '../../components/ui/Sheet.jsx';
 import { ToastProvider, useToast } from '../../components/ui/Toast.jsx';
 import { TooltipProvider } from '../../components/ui/Tooltip.jsx';
+import { OfflineBanner } from '../../components/app/OfflineBanner.jsx';
 import { RequireSession } from '../../features/auth/RequireSession.jsx';
 import { useMe } from '../../features/auth/use-me.js';
 import { signOut } from '../../features/auth/auth-api.js';
@@ -177,6 +178,8 @@ function PlatformLayoutInner() {
       >
         Skip to main content
       </a>
+
+      <OfflineBanner />
 
       <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
         <aside className="hidden border-r border-border bg-surface lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col">

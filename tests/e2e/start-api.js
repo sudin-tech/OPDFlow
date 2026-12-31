@@ -30,6 +30,7 @@ await fs.mkdir(path.resolve(process.cwd(), '.tmp'), { recursive: true });
 await fs.rm(path.resolve(process.cwd(), E2E_FIXTURES_PATH), { force: true });
 
 const { generateOpaqueToken } = await import('../../server/lib/tokens.js');
+const { clinicDateKey, clinicDateToUtcDate } = await import('../../server/lib/clinic-time.js');
 const {
   addMembership,
   createAuditLog,
@@ -41,6 +42,7 @@ const {
   createInvitation,
   createLabTest,
   createPatient,
+  createQueueEntry,
   createService,
   createUser,
   resetDatabase,
@@ -403,6 +405,101 @@ await createService({
   price: '500.00',
 });
 
+// Phase 10 fixtures live in their own clinic with a deterministic queue board:
+// one in-consultation token, six waiting tokens, and sensitive patient identity
+// fields that the public display must never expose.
+const clinicDisplay = await createClinic({
+  slug: 'e2e-display-clinic',
+  name: 'E2E Display Clinic',
+  displayName: 'E2E Display Clinic',
+});
+
+const displayAdmin = await createUser({
+  email: 'displayadmin@e2e.opdflow.local',
+  name: 'E2E Display Admin',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: displayAdmin.id,
+  clinicId: clinicDisplay.id,
+  role: 'CLINIC_ADMIN',
+  displayName: 'E2E Display Admin',
+  isPrimary: true,
+});
+await setActiveClinic(displayAdmin.id, clinicDisplay.id);
+
+const displayDoctorUser = await createUser({
+  email: 'displaydoctor@e2e.opdflow.local',
+  name: 'E2E Display Doctor',
+  password: E2E_PASSWORD,
+});
+const displayDoctorMembership = await addMembership({
+  userId: displayDoctorUser.id,
+  clinicId: clinicDisplay.id,
+  role: 'DOCTOR',
+  title: 'Consultant',
+  displayName: 'Dr. E2E Display',
+  isPrimary: true,
+});
+const displayDoctorProfile = await createDoctorProfile({
+  clinicId: clinicDisplay.id,
+  membershipId: displayDoctorMembership.id,
+  specialty: 'General Practice',
+  registrationNumber: 'NMC-E2E-DISPLAY',
+  consultationMinutes: 15,
+});
+await setActiveClinic(displayDoctorUser.id, clinicDisplay.id);
+
+const displayRoom = await createDepartment({
+  clinicId: clinicDisplay.id,
+  name: 'Display Room 2',
+  code: 'DISP2',
+});
+
+const displayCounterDate = clinicDateToUtcDate(clinicDateKey(clinicDisplay.timezone));
+const displayNow = Date.now();
+const displayPatients = [];
+for (let index = 0; index < 7; index += 1) {
+  displayPatients.push(
+    await createPatient({
+      clinicId: clinicDisplay.id,
+      createdById: displayAdmin.id,
+      patientCode: `DISP-SECRET-${String(index + 1).padStart(2, '0')}`,
+      fullName: `Confidential Display Patient ${index + 1}`,
+      phone: `98000100${String(index + 1).padStart(2, '0')}`,
+    }),
+  );
+}
+
+await createQueueEntry({
+  clinicId: clinicDisplay.id,
+  patientId: displayPatients[0].id,
+  createdById: displayAdmin.id,
+  tokenNumber: 7,
+  priority: 'NORMAL',
+  status: 'IN_CONSULTATION',
+  counterDate: displayCounterDate,
+  waitingSince: new Date(displayNow - 120 * 60_000),
+  assignedDoctorId: displayDoctorProfile.id,
+  departmentId: displayRoom.id,
+  calledAt: new Date(displayNow - 5 * 60_000),
+  startedAt: new Date(displayNow - 4 * 60_000),
+  version: 2,
+});
+
+for (let index = 0; index < 6; index += 1) {
+  await createQueueEntry({
+    clinicId: clinicDisplay.id,
+    patientId: displayPatients[index + 1].id,
+    createdById: displayAdmin.id,
+    tokenNumber: 8 + index,
+    priority: 'NORMAL',
+    status: 'WAITING',
+    counterDate: displayCounterDate,
+    waitingSince: new Date(displayNow - (70 - index * 10) * 60_000),
+  });
+}
+
 const generalMedicine = await createDepartment({
   clinicId: clinicA.id,
   name: 'General Medicine',
@@ -426,6 +523,25 @@ const fixtures = {
     id: clinicAnalytics.id,
     slug: clinicAnalytics.slug,
     displayName: clinicAnalytics.displayName,
+  },
+  clinicDisplay: {
+    id: clinicDisplay.id,
+    slug: clinicDisplay.slug,
+    displayName: clinicDisplay.displayName,
+    timezone: clinicDisplay.timezone,
+  },
+  displayAdmin: { email: 'displayadmin@e2e.opdflow.local', name: 'E2E Display Admin' },
+  displayDoctor: { email: 'displaydoctor@e2e.opdflow.local', displayName: 'Dr. E2E Display' },
+  display: {
+    currentToken: 7,
+    roomLabel: 'Display Room 2',
+    doctorLabel: 'Dr. E2E Display',
+    upcomingTokens: [8, 9, 10, 11, 12],
+    cappedToken: 13,
+    patientIds: displayPatients.map((patient) => patient.id),
+    patientNames: displayPatients.map((patient) => patient.fullName),
+    patientCodes: displayPatients.map((patient) => patient.patientCode),
+    phones: displayPatients.map((patient) => patient.phone),
   },
   platformAdmin: { email: 'platform@e2e.opdflow.local', name: 'E2E Platform Admin' },
   admin: { email: 'admin@e2e.opdflow.local', name: 'E2E Admin' },

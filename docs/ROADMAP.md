@@ -14,7 +14,7 @@ Work proceeds sequentially. Each phase ends with green local gates (lint, tests,
 | 7 | Clinical workspace, prescriptions, history | **Complete** |
 | 8 | Documents, sharing, lab workflow | **Complete** |
 | 9 | Analytics, forecasting, audit views, platform aggregates | **Complete locally** (local gates green; docs updated; pushed with Phase 9 commits) |
-| 10 | Landing page, waiting-room display live mode, Super Admin console, realtime polish | **Next** |
+| 10 | Landing page, waiting-room display live mode, Super Admin console, realtime polish | **Complete locally** (local gates green; docs updated; local commit) |
 | 11 | Hardening, full E2E, isolation/suspension verification, launch readiness | Planned |
 
 ## Phase 0 — Discovery and architecture (complete)
@@ -119,6 +119,8 @@ Exit gate: `npm run lint`, `npm run test`, `npm run build` green; local database
 - Super Admin console UI: `/platform` shell, clinics list/create wizard, detail with suspend/reactivate confirmation, aggregate metrics, platform audit, realtime status/drain; never patient records.
 - Realtime polish: channel limit UI handling, offline/reconnecting banners, logout/clinic-switch teardown, coalescing if needed, drain action feedback.
 - Design skill scanners on built/public surfaces and manual accessibility review; E2E platform onboarding/suspension; commit.
+
+**Status: Complete locally (Phase 10).** Landing metadata/coverage copy and responsive hero/Flow Rail fold, display live/polling connection model and sanitized `display.state.changed` broadcasts, Super Admin display link/realtime drain feedback, global offline banner, channel-standby UI handling, and Phase 10 E2E coverage (`tests/e2e/phase10.spec.js`, 4 tests) are implemented. Exact contracts are in `docs/API.md` §4.13, `docs/REALTIME.md`, and ADR-036; gate evidence is in `docs/IMPLEMENTATION_STATUS.md` and `docs/TESTING.md`. Hosted G4, hosted live Realtime/display delivery, R2/email verification, and design-skill scanners remain external/unavailable and are recorded honestly.
 
 ## Phase 11 — Hardening, end-to-end verification, and launch readiness
 

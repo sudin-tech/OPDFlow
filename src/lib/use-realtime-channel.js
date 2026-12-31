@@ -33,13 +33,22 @@ export function realtimePollingInterval(status, intervalMs) {
  * - Unmount, `enabled = false`, clinic switches, sign-out, and identity resets
  *   tear the subscription down immediately.
  */
-export function useRealtimeChannel(
-  topic,
-  { event, events, onEvent, queryKeys, enabled = true, postgresChanges } = {},
-) {
+export function useRealtimeChannel(topic, options = {}) {
+  return useRealtimeTopicState(topic, options).status;
+}
+
+/**
+ * Same subscription lifecycle as useRealtimeChannel, plus `standby` when the
+ * topic is registered but paused because the active channel limit is in use.
+ */
+export function useRealtimeTopicState(topic, { event, events, onEvent, queryKeys, enabled = true, postgresChanges } = {}) {
   const queryClient = useQueryClient();
   const active = Boolean(enabled && topic);
-  const [statusState, setStatusState] = useState({ topic: null, status: REALTIME_STATUS.OFFLINE });
+  const [topicState, setTopicState] = useState({
+    topic: null,
+    status: REALTIME_STATUS.OFFLINE,
+    standby: false,
+  });
   const onEventRef = useRef(onEvent);
   const queryKeysRef = useRef(queryKeys);
 
@@ -93,7 +102,12 @@ export function useRealtimeChannel(
         scheduleInvalidate();
       },
       onResync: invalidateNow,
-      onStatus: (nextStatus) => setStatusState({ topic: subscriptionTopic, status: nextStatus }),
+      onStatus: (nextStatus) =>
+        setTopicState({
+          topic: subscriptionTopic,
+          status: nextStatus,
+          standby: realtimeRegistry.isStandby(subscriptionTopic),
+        }),
     });
 
     return () => {
@@ -102,7 +116,7 @@ export function useRealtimeChannel(
     };
   }, [active, topic, eventsKey, changesKey, queryClient]);
 
-  if (!active) return REALTIME_STATUS.OFFLINE;
-  if (statusState.topic === topic) return statusState.status;
-  return REALTIME_STATUS.RECONNECTING;
+  if (!active) return { status: REALTIME_STATUS.OFFLINE, standby: false };
+  if (topicState.topic === topic) return { status: topicState.status, standby: topicState.standby };
+  return { status: REALTIME_STATUS.RECONNECTING, standby: false };
 }

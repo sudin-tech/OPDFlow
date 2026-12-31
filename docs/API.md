@@ -246,10 +246,17 @@ Forecast method selection is deterministic: `MIN_OBSERVATIONS = 14`, `SES_ALPHA 
 
 | Method | Path | Access | Notes |
 |---|---|---|---|
-| GET | `/api/public/display/:slug` | Public, rate limited | Returns clinic display name, room labels, current/upcoming token numbers and statuses, server time; never patient names or IDs. Used for polling fallback on the display route and sanitized data validation |
+| GET | `/api/public/display/:slug` | Public, rate limited (120/min/IP) | Sanitized waiting-room snapshot. `slug` is trimmed, 1–80 chars, `^[a-z0-9]+(?:-[a-z0-9]+)*$`; unknown/non-`ACTIVE` clinics return 404 `This waiting-room display is not available.` Exact response: `{ clinic: { slug, displayName, timezone }, day, serverTime, current, upcoming }`. |
 | GET | `/api/public/clinic/:slug` | Public, rate limited | Minimal clinic public info for the display/landing context if needed (name/logo URL) |
 
-Authenticated clinic members can enable live realtime on the display via the `clinic:{id}:display` channel; unauthenticated displays poll `/api/public/display/:slug` (for example every 5 seconds) and show the connection timestamp.
+Display snapshot semantics (Phase 10):
+
+- `day` is the clinic-local date key (`YYYY-MM-DD`) derived from `clinic.timezone` and server `now`; only that day's queue entries are included.
+- `current` is up to **3** `CALLED`/`IN_CONSULTATION` entries ordered `startedAt DESC NULLS FIRST, calledAt DESC NULLS FIRST, tokenNumber ASC`, each `{ tokenNumber, status, priority, roomLabel, doctorLabel, calledAt, startedAt }` (`roomLabel` falls back from department name to service name, else `null`; `doctorLabel` is the assigned doctor's membership `displayName`, else `null`).
+- `upcoming` is up to **5** `WAITING` entries. The database helper returns up to 200 waiting rows ordered `waitingSince ASC, tokenNumber ASC`; the server sorts them with the queue engine's `compareQueueEntries()` at `serverTime` and slices 5, each `{ tokenNumber, status, priority }` (numbers only, no IDs).
+- Never returned: patient names, patient IDs/codes, phone numbers, clinical text, doctor/user IDs, queue entry IDs in `upcoming`, or internal room IDs.
+
+Live contract: signed-in clinic members whose active clinic is `ACTIVE`, whose membership is `ACTIVE`, and whose active clinic slug equals `:slug` subscribe through the shared registry to private topic `clinic:{clinicId}:display` listening for `display.state.changed`. The event `data` is exactly `{ currentToken, currentRoom, upcomingTokens, updatedAt }` (`currentToken`/`currentRoom` from the leading current entry or null; `upcomingTokens` numbers only). On `SUBSCRIBED` or accepted event the client invalidates `['public-display', slug]` and refetches the REST snapshot, so the API response stays authoritative. Unauthenticated, non-matching, or inactive-clinic displays never subscribe and poll `GET /api/public/display/:slug` every 5 seconds while the tab is visible. The footer indicator is one of `Live`, `Polling`, `Reconnecting`, `Offline`; a failed refresh keeps the last confirmed tokens and appends `Showing the last confirmed tokens. Updated <time>.`; live shows `Live updates.`; polling/reconnecting/offline state the 5-second polling cadence. The channel allowlist and SQL authorization live in `docs/REALTIME.md` and the Phase 10 migration.
 
 ## 5. Example request/response
 

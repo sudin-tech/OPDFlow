@@ -1,17 +1,14 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { clinicDateKey, clinicDateToUtcDate } from '../../lib/clinic-time.js';
+import { loadDisplaySnapshot } from '../../lib/display-state.js';
 import { notFound } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { enforceRateLimit } from '../../lib/rate-limit.js';
-import { compareQueueEntries } from '../../lib/queue-engine.js';
 import { parseWithSchema } from '../../lib/validation.js';
 
 export const publicRouter = Router();
 
 const DISPLAY_RATE_LIMIT = { limit: 120, windowMs: 60_000 };
-const DISPLAY_CURRENT_LIMIT = 3;
-const DISPLAY_UPCOMING_LIMIT = 5;
 
 const displaySlugSchema = z
   .string()
@@ -19,10 +16,6 @@ const displaySlugSchema = z
   .min(1, 'A clinic display address is required.')
   .max(80, 'The clinic display address is too long.')
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'The clinic display address is not valid.');
-
-function displayDoctorLabel(assignedDoctor) {
-  return assignedDoctor?.membership?.displayName || null;
-}
 
 /**
  * Public, sanitized waiting-room data. It deliberately selects only display
@@ -40,45 +33,11 @@ publicRouter.get('/public/display/:slug', async (req, res) => {
     throw notFound('This waiting-room display is not available.');
   }
 
-  const now = new Date();
-  const dateKey = clinicDateKey(clinic.timezone, now);
-  const counterDate = clinicDateToUtcDate(dateKey);
-  const displaySelect = {
-    id: true,
-    tokenNumber: true,
-    status: true,
-    priority: true,
-    waitingSince: true,
-    carriedWaitSeconds: true,
-    calledAt: true,
-    startedAt: true,
-    department: { select: { name: true } },
-    service: { select: { name: true } },
-    assignedDoctor: { select: { membership: { select: { displayName: true } } } },
-  };
-
-  const [currentRows, waitingRows] = await Promise.all([
-    prisma.queueEntry.findMany({
-      where: {
-        clinicId: clinic.id,
-        counterDate,
-        status: { in: ['CALLED', 'IN_CONSULTATION'] },
-      },
-      orderBy: [{ startedAt: 'desc' }, { calledAt: 'desc' }, { tokenNumber: 'asc' }],
-      take: DISPLAY_CURRENT_LIMIT,
-      select: displaySelect,
-    }),
-    prisma.queueEntry.findMany({
-      where: { clinicId: clinic.id, counterDate, status: 'WAITING' },
-      orderBy: [{ waitingSince: 'asc' }, { tokenNumber: 'asc' }],
-      take: 200,
-      select: displaySelect,
-    }),
-  ]);
-
-  const upcomingRows = [...waitingRows]
-    .sort((left, right) => compareQueueEntries(left, right, now))
-    .slice(0, DISPLAY_UPCOMING_LIMIT);
+  const snapshot = await loadDisplaySnapshot(prisma, {
+    clinicId: clinic.id,
+    timeZone: clinic.timezone,
+    now: new Date(),
+  });
 
   res.json({
     clinic: {
@@ -86,21 +45,6 @@ publicRouter.get('/public/display/:slug', async (req, res) => {
       displayName: clinic.displayName,
       timezone: clinic.timezone,
     },
-    day: dateKey,
-    serverTime: now.toISOString(),
-    current: currentRows.map((entry) => ({
-      tokenNumber: entry.tokenNumber,
-      status: entry.status,
-      priority: entry.priority,
-      roomLabel: entry.department?.name || entry.service?.name || null,
-      doctorLabel: displayDoctorLabel(entry.assignedDoctor),
-      calledAt: entry.calledAt?.toISOString() || null,
-      startedAt: entry.startedAt?.toISOString() || null,
-    })),
-    upcoming: upcomingRows.map((entry) => ({
-      tokenNumber: entry.tokenNumber,
-      status: entry.status,
-      priority: entry.priority,
-    })),
+    ...snapshot,
   });
 });

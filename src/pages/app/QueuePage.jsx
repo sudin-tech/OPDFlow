@@ -36,7 +36,7 @@ import { actionErrorMessage } from '../../lib/form-errors.js';
 import { formatClinicDate, formatClinicTime } from '../../lib/format.js';
 import { canManageQueue, canReadQueue } from '../../lib/roles.js';
 import { REALTIME_STATUS } from '../../lib/realtime-registry.js';
-import { useRealtimeChannel, realtimePollingInterval } from '../../lib/use-realtime-channel.js';
+import { useRealtimeTopicState, realtimePollingInterval } from '../../lib/use-realtime-channel.js';
 import { useClock } from '../../lib/use-clock.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
@@ -98,7 +98,7 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
   const [dialog, setDialog] = useState(null);
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
-  const realtimeStatus = useRealtimeChannel(canQuery ? `clinic:${clinicId}:queue` : null, {
+  const queueRealtime = useRealtimeTopicState(canQuery ? `clinic:${clinicId}:queue` : null, {
     events: QUEUE_REALTIME_EVENTS,
     queryKeys: [
       ['queue', clinicId],
@@ -111,7 +111,9 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
     ],
     enabled: canQuery,
   });
-  const live = realtimeStatus === REALTIME_STATUS.LIVE;
+  const realtimeStatus = queueRealtime.status;
+  const realtimeStandby = queueRealtime.standby;
+  const live = realtimeStatus === REALTIME_STATUS.LIVE && !realtimeStandby;
   const polling = !live;
 
   const doctorsQuery = useQuery({
@@ -366,8 +368,9 @@ function QueueBoardCard({ activeClinic, role, data, now, todayKey }) {
           </dl>
 
           <div className="flex flex-col gap-2 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
-              <QueueRealtimeStatus
+            <QueueRealtimeStatus
               status={canQuery ? realtimeStatus : REALTIME_STATUS.OFFLINE}
+              standby={canQuery && realtimeStandby}
               pollingSeconds={QUEUE_POLL_MS / 1000}
             />
             <div className="flex flex-wrap items-center gap-2 text-label text-text-muted">

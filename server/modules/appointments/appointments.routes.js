@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { writeAuditLog } from '../../lib/audit.js';
 import { loadClinicTimezone } from '../../lib/clinic-context.js';
+import { enqueueDisplayStateEvent } from '../../lib/display-state.js';
 import {
   addDaysToDateKey,
   clinicDateKey,
@@ -1499,6 +1500,11 @@ appointmentsRouter.post(
               entityVersion: queueEntry.version,
               data: queueCreatedData,
               occurredAt: now,
+            }),
+            await enqueueDisplayStateEvent(tx, {
+              clinicId: tenant.clinicId,
+              timeZone,
+              now,
             }),
           ];
 

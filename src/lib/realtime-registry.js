@@ -77,8 +77,8 @@ export function createRealtimeRegistry({
   let listenersAttached = false;
   let disposed = false;
 
-  function notifyStatus(entry, status) {
-    if (entry.status === status) return;
+  function notifyStatus(entry, status, { force = false } = {}) {
+    if (!force && entry.status === status) return;
     entry.status = status;
     for (const subscriber of entry.subscribers.values()) {
       try {
@@ -334,7 +334,11 @@ export function createRealtimeRegistry({
       if (victim) {
         clearTimer(victim, 'retryTimer');
         detachChannel(victim);
-        notifyStatus(victim, isOnline() ? REALTIME_STATUS.RECONNECTING : REALTIME_STATUS.OFFLINE);
+        // Force notification even when the status is already reconnecting so
+        // subscribers learn that the topic moved to standby.
+        notifyStatus(victim, isOnline() ? REALTIME_STATUS.RECONNECTING : REALTIME_STATUS.OFFLINE, {
+          force: true,
+        });
       }
     }
     // Promote standby entries with remaining demand into free slots.
@@ -457,23 +461,23 @@ export function createRealtimeRegistry({
       entries.set(topic, entry);
     }
 
+    let initialNotified = false;
     const subscriber = {
       id: nextSubscriberId,
       events: normalizeEvents(options.events ?? options.event),
       postgresChanges: normalizePostgresChanges(options.postgresChanges),
       onEvent: options.onEvent,
       onResync: options.onResync,
-      onStatus: options.onStatus,
+      onStatus: options.onStatus
+        ? (status) => {
+            initialNotified = true;
+            options.onStatus(status);
+          }
+        : undefined,
     };
     nextSubscriberId += 1;
     entry.subscribers.set(subscriber.id, subscriber);
     entry.lastUsed = now();
-
-    try {
-      subscriber.onStatus?.(entry.status);
-    } catch {
-      // Isolated callback.
-    }
 
     const bindings = computeBindings(entry);
     if (entry.channel && entry.bindingKey !== bindings.key) {
@@ -482,6 +486,17 @@ export function createRealtimeRegistry({
       detachChannel(entry);
     }
     rebalance(topic);
+
+    // Report after rebalance so a caller checking isStandby(topic) sees the
+    // resolved slot state rather than the pre-rebalance registration. Active
+    // topics may already have been notified synchronously by openChannel.
+    if (!initialNotified) {
+      try {
+        subscriber.onStatus?.(entry.status);
+      } catch {
+        // Isolated callback.
+      }
+    }
 
     return function unsubscribe() {
       const current = entries.get(topic);
@@ -510,6 +525,19 @@ export function createRealtimeRegistry({
     },
     getActiveTopics() {
       return [...activeTopics];
+    },
+    getMaxActiveChannels() {
+      return MAX_ACTIVE_CHANNELS;
+    },
+    isStandby(topic) {
+      const entry = entries.get(topic);
+      return Boolean(entry && entry.subscribers.size > 0 && !activeTopics.includes(topic));
+    },
+    getStandbyTopics() {
+      return [...entries.values()]
+        .filter((entry) => entry.subscribers.size > 0 && !activeTopics.includes(entry.topic))
+        .sort((a, b) => b.lastUsed - a.lastUsed)
+        .map((entry) => entry.topic);
     },
     getSubscriberCount(topic) {
       return entries.get(topic)?.subscribers.size || 0;

@@ -14,6 +14,7 @@ import { withTenant } from '../../server/lib/with-tenant.js';
 import { APP_ORIGIN, signInAgent } from '../helpers/auth.js';
 import {
   createDoctorAvailability,
+  createPatient,
   createQueueEntry,
   resetDatabase,
 } from '../helpers/db.js';
@@ -188,7 +189,7 @@ describe('queue module', () => {
     ]);
 
     const messages = publishMessages();
-    expect(messages).toHaveLength(1);
+    expect(messages).toHaveLength(2);
     expect(messages[0]).toMatchObject({
       topic: `clinic:${fx.clinicA.id}:queue`,
       event: 'queue.entry.created',
@@ -198,6 +199,16 @@ describe('queue module', () => {
       priority: 'NORMAL',
       status: 'WAITING',
       doctorId: null,
+    });
+    expect(messages[1]).toMatchObject({
+      topic: `clinic:${fx.clinicA.id}:display`,
+      event: 'display.state.changed',
+    });
+    expect(messages[1].payload.data).toEqual({
+      currentToken: null,
+      currentRoom: null,
+      upcomingTokens: [1],
+      updatedAt: expect.any(String),
     });
     expect(JSON.stringify(published)).not.toContain('Maya Rai');
     expect(JSON.stringify(published)).not.toContain('9801234567');
@@ -445,6 +456,7 @@ describe('queue module', () => {
     expect(eventTypes).toEqual([
       'appointment.checked_in',
       'appointment.checked_in',
+      'display.state.changed',
       'queue.allocation.updated',
       'queue.allocation.updated',
       'queue.entry.created',
@@ -612,6 +624,7 @@ describe('queue module', () => {
     expect(publishMessages().map((message) => message.event)).toEqual([
       'queue.entry.called',
       'queue.entry.called',
+      'display.state.changed',
     ]);
 
     const invalidSecondCall = await reception
@@ -655,6 +668,7 @@ describe('queue module', () => {
       'queue.entry.updated',
       'consultation.started',
       'consultation.started',
+      'display.state.changed',
     ]);
 
     const completed = await nurse
@@ -716,6 +730,131 @@ describe('queue module', () => {
     const completedList = await reception.get('/api/queue').query({ status: 'COMPLETED' });
     expect(completedList.status).toBe(200);
     expect(completedList.body.entries.map((entry) => entry.id)).toEqual([id]);
+  });
+
+  it('broadcasts clinic-wide sanitized display state changes from doctor queue actions', async () => {
+    const doctor = await signIn(fx.doctorA1.email);
+    const counterDate = new Date(`${todayKey()}T00:00:00.000Z`);
+    const now = Date.now();
+
+    const firstPatient = await createPatient({
+      clinicId: fx.clinicA.id,
+      createdById: fx.adminA.user.id,
+      patientCode: 'D-0001',
+      fullName: 'Display Secret One',
+      phone: '9800000001',
+    });
+    const secondPatient = await createPatient({
+      clinicId: fx.clinicA.id,
+      createdById: fx.adminA.user.id,
+      patientCode: 'D-0002',
+      fullName: 'Display Secret Two',
+      phone: '9800000002',
+    });
+
+    const firstEntry = await createQueueEntry({
+      clinicId: fx.clinicA.id,
+      patientId: firstPatient.id,
+      createdById: fx.adminA.user.id,
+      tokenNumber: 1,
+      status: 'WAITING',
+      priority: 'NORMAL',
+      assignedDoctorId: fx.doctorA1.profile.id,
+      counterDate,
+      waitingSince: new Date(now - 10 * 60_000),
+    });
+    await prisma.queueEntry.update({
+      where: { id: firstEntry.id },
+      data: { departmentId: fx.departmentA.id },
+    });
+    await createQueueEntry({
+      clinicId: fx.clinicA.id,
+      patientId: secondPatient.id,
+      createdById: fx.adminA.user.id,
+      tokenNumber: 2,
+      status: 'WAITING',
+      priority: 'NORMAL',
+      assignedDoctorId: fx.doctorA2.profile.id,
+      counterDate,
+      waitingSince: new Date(now - 5 * 60_000),
+    });
+
+    published.length = 0;
+    const called = await doctor
+      .post(`/api/queue/entries/${firstEntry.id}/call`)
+      .set(ORIGIN)
+      .send({ expectedVersion: 1 });
+    expect(called.status).toBe(200);
+
+    const started = await doctor
+      .post(`/api/queue/entries/${firstEntry.id}/start`)
+      .set(ORIGIN)
+      .send({ expectedVersion: 2 });
+    expect(started.status).toBe(200);
+    const consultationId = started.body.consultation.id;
+
+    const displayMessages = () =>
+      publishMessages().filter((message) => message.event === 'display.state.changed');
+
+    const startedDisplay = displayMessages().at(-1);
+    expect(startedDisplay.topic).toBe(`clinic:${fx.clinicA.id}:display`);
+    expect(Object.keys(startedDisplay.payload.data).sort()).toEqual([
+      'currentRoom',
+      'currentToken',
+      'upcomingTokens',
+      'updatedAt',
+    ]);
+    expect(startedDisplay.payload.data).toMatchObject({
+      currentToken: 1,
+      currentRoom: 'General Medicine',
+      upcomingTokens: [2],
+    });
+
+    const publicDisplay = await doctor.get(`/api/public/display/${fx.clinicA.slug}`);
+    expect(publicDisplay.status).toBe(200);
+    expect(publicDisplay.body.current[0]).toMatchObject({
+      tokenNumber: 1,
+      doctorLabel: 'Dr Aayush Sharma',
+      roomLabel: 'General Medicine',
+    });
+    expect(publicDisplay.body.upcoming.map((entry) => entry.tokenNumber)).toEqual([2]);
+
+    const completed = await doctor
+      .post(`/api/consultations/${consultationId}/complete`)
+      .set(ORIGIN)
+      .send({ expectedVersion: 1, diagnosis: 'Display test complete' });
+    expect(completed.status).toBe(200);
+
+    const allDisplay = displayMessages();
+    expect(allDisplay.length).toBe(3);
+    const versions = allDisplay.map((message) => message.payload.entity.version);
+    expect(versions).toEqual([...versions].sort((a, b) => a - b));
+    expect(new Set(versions).size).toBe(versions.length);
+    for (const message of allDisplay) {
+      expect(message.payload.entity).toMatchObject({
+        type: 'display_state',
+        id: fx.clinicA.id,
+      });
+      expect(Object.keys(message.payload.data).sort()).toEqual([
+        'currentRoom',
+        'currentToken',
+        'upcomingTokens',
+        'updatedAt',
+      ]);
+    }
+    expect(allDisplay.at(-1).payload.data).toMatchObject({
+      currentToken: null,
+      currentRoom: null,
+      upcomingTokens: [2],
+    });
+    const serialized = JSON.stringify(allDisplay);
+    expect(serialized).not.toContain('Display Secret One');
+    expect(serialized).not.toContain('Display Secret Two');
+    expect(serialized).not.toContain('9800000001');
+    expect(serialized).not.toContain('9800000002');
+    expect(serialized).not.toContain('Dr Aayush Sharma');
+    expect(serialized).not.toContain('Dr Bina Thapa');
+    await assertRealtimePayloadPrivacy(fx.clinicA.id);
   });
 
   it('skips, releases allocation, re-enters with carried wait credit and enforces limits', async () => {

@@ -9,7 +9,7 @@ import { useMe } from '../../features/auth/use-me.js';
 import { LabCatalogPanel } from '../../features/lab/LabCatalogPanel.jsx';
 import { LabOrdersPanel } from '../../features/lab/LabOrdersPanel.jsx';
 import { canReadLab } from '../../lib/roles.js';
-import { useRealtimeChannel } from '../../lib/use-realtime-channel.js';
+import { useRealtimeTopicState } from '../../lib/use-realtime-channel.js';
 import { useDocumentTitle } from '../../lib/use-document-title.js';
 
 const LAB_POLL_MS = 15_000;
@@ -24,7 +24,7 @@ export function LabPage() {
   const clinicId = activeClinic?.id || null;
   const timeZone = activeClinic?.timezone || 'Asia/Kathmandu';
 
-  const realtimeStatus = useRealtimeChannel(allowed ? `clinic:${clinicId}:lab` : null, {
+  const labRealtime = useRealtimeTopicState(allowed ? `clinic:${clinicId}:lab` : null, {
     events: LAB_REALTIME_EVENTS,
     queryKeys: [
       ['lab-orders', clinicId],
@@ -33,6 +33,8 @@ export function LabPage() {
     ],
     enabled: allowed,
   });
+  const realtimeStatus = labRealtime.status;
+  const realtimeStandby = labRealtime.standby;
 
   if (!activeClinic || !allowed) {
     return (
@@ -57,7 +59,12 @@ export function LabPage() {
         title="Lab"
         context={`${activeClinic.displayName} | Lab orders, results, and test catalog`}
         actions={
-          <RealtimeStatusStrip status={realtimeStatus} pollingSeconds={LAB_POLL_MS / 1000} subject="Lab orders" />
+          <RealtimeStatusStrip
+            status={realtimeStatus}
+            standby={realtimeStandby}
+            pollingSeconds={LAB_POLL_MS / 1000}
+            subject="Lab orders"
+          />
         }
       />
 

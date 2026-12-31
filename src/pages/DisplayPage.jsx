@@ -4,6 +4,7 @@ import { FlowRail } from '../components/ui/FlowRail.jsx';
 import { Spinner } from '../components/ui/Spinner.jsx';
 import { TokenNumber } from '../components/ui/TokenBadge.jsx';
 import { useDisplay } from '../features/display/use-display.js';
+import { DISPLAY_CONNECTION, resolveDisplayConnection } from '../features/display/display-connection.js';
 import { formatClinicDate, formatClinicTime } from '../lib/format.js';
 import { useClock } from '../lib/use-clock.js';
 import { useDocumentTitle } from '../lib/use-document-title.js';
@@ -37,6 +38,13 @@ const STATUS_LABELS = {
   IN_CONSULTATION: 'In consultation',
   COMPLETED: 'Completed',
 };
+
+const CONNECTION_DOT_CLASS = Object.freeze({
+  [DISPLAY_CONNECTION.LIVE]: 'bg-display-accent',
+  [DISPLAY_CONNECTION.POLLING]: 'bg-display-secondary',
+  [DISPLAY_CONNECTION.RECONNECTING]: 'bg-display-warning',
+  [DISPLAY_CONNECTION.OFFLINE]: 'bg-display-danger',
+});
 
 function priorityLabel(priority) {
   if (priority === 'EMERGENCY') return 'Emergency';
@@ -125,8 +133,8 @@ export function DisplayPage() {
     return (
       <DisplayErrorLayout title="Waiting-room display offline">
         <p>
-          OPDFlow cannot be reached right now. This screen keeps trying every 5 seconds and will show tokens again
-          when the connection returns.
+          OPDFlow cannot be reached right now. This screen retries every 5 seconds and will show tokens again when the
+          connection returns.
         </p>
         <p className="mt-6 inline-flex items-center gap-2 text-label font-semibold text-display-secondary" role="status">
           <Spinner size="sm" />
@@ -141,7 +149,12 @@ export function DisplayPage() {
   const primary = data.current[0] || null;
   const otherCurrent = data.current.slice(1);
   const updatedAt = display.dataUpdatedAt ? formatClinicTime(new Date(display.dataUpdatedAt), timeZone) : null;
-  const reconnecting = display.isError;
+  const connection = resolveDisplayConnection({
+    liveEligible: display.liveEligible,
+    realtimeStatus: display.realtimeStatus,
+    isError: display.isError,
+    updatedAt,
+  });
 
   return (
     <div className="flex min-h-dvh flex-col bg-display text-display-text">
@@ -293,16 +306,13 @@ export function DisplayPage() {
       </main>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-display-accent/20 px-6 py-4 text-label text-display-secondary sm:px-10 lg:px-14">
-        <span className="inline-flex items-center gap-2" role="status" aria-live="polite">
+        <span className="inline-flex flex-wrap items-center gap-2" role="status" aria-live="polite">
           <span
             aria-hidden="true"
-            className={`size-1.5 rounded-full ${reconnecting ? 'bg-display-warning' : 'bg-display-accent'}`}
+            className={`size-1.5 rounded-full ${CONNECTION_DOT_CLASS[connection.state] || 'bg-display-secondary'}`}
           />
-          {reconnecting
-            ? 'Reconnecting. Showing the last confirmed tokens.'
-            : updatedAt
-              ? `Polling every 5 seconds. Updated ${updatedAt}.`
-              : 'Polling every 5 seconds.'}
+          <span className="font-semibold text-display-text">{connection.indicator}</span>
+          <span>{connection.note}</span>
         </span>
         <span>No patient names are shown on this display.</span>
       </footer>

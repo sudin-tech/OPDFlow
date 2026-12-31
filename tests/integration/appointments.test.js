@@ -782,16 +782,18 @@ describe('appointments module', () => {
     });
 
     const firstMessages = publishMessages();
-    expect(firstMessages).toHaveLength(4);
+    expect(firstMessages).toHaveLength(5);
     expect(firstMessages.map((m) => m.event).sort()).toEqual([
       'appointment.checked_in',
       'appointment.checked_in',
+      'display.state.changed',
       'queue.entry.created',
       'queue.entry.created',
     ]);
     expect(firstMessages.map((m) => m.topic).sort()).toEqual(
       [
         `clinic:${fx.clinicA.id}:appointments`,
+        `clinic:${fx.clinicA.id}:display`,
         `clinic:${fx.clinicA.id}:doctor:${fx.doctorA1.profile.id}`,
         `clinic:${fx.clinicA.id}:doctor:${fx.doctorA1.profile.id}`,
         `clinic:${fx.clinicA.id}:queue`,
@@ -813,6 +815,15 @@ describe('appointments module', () => {
       status: 'WAITING',
       doctorId: fx.doctorA1.profile.id,
     });
+    const displayEvent = firstMessages.find((m) => m.event === 'display.state.changed');
+    expect(displayEvent.payload.data).toEqual({
+      currentToken: null,
+      currentRoom: null,
+      upcomingTokens: [1],
+      updatedAt: expect.any(String),
+    });
+    expect(JSON.stringify(displayEvent)).not.toContain('Patient One');
+    expect(JSON.stringify(displayEvent)).not.toContain('9801111111');
 
     const queueEvents = await prisma.queueEvent.findMany({
       where: { clinicId: fx.clinicA.id, queueEntryId: firstCheckIn.body.queueEntry.id },
@@ -849,7 +860,7 @@ describe('appointments module', () => {
     expect(retry.headers['idempotent-replayed']).toBe('true');
     expect(retry.body.queueEntry.id).toBe(firstCheckIn.body.queueEntry.id);
     expect(await prisma.queueEntry.count({ where: { clinicId: fx.clinicA.id } })).toBe(1);
-    expect(publishMessages()).toHaveLength(4);
+    expect(publishMessages()).toHaveLength(5);
 
     const repeatCheckIn = await reception
       .post(`/api/appointments/${apt1.body.appointment.id}/check-in`)

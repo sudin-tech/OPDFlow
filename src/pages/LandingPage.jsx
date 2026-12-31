@@ -69,6 +69,10 @@ const CURRENT_COVERAGE = [
   'Clinic onboarding, staff directory, and clinic settings',
   'Patients, appointments, availability, and check-in',
   'Priority queue, doctor allocation, and the live queue board',
+  'Consultations, prescriptions, and role-shaped clinical records',
+  'Private documents with short-lived download and share links',
+  'Lab orders through tracked statuses with report attachments',
+  'Analytics and forecasts computed from recorded visits',
   'Public waiting-room display that never shows patient names',
 ];
 
@@ -226,18 +230,6 @@ export function LandingPage() {
               </p>
             </div>
 
-            <figure className="landing-stage landing-stage-3 relative mt-8 overflow-hidden rounded-xl border border-border bg-surface shadow-overlay sm:mt-10 lg:hidden">
-              <img
-                src="/hero-clinic.webp"
-                alt=""
-                aria-hidden="true"
-                width="1920"
-                height="1054"
-                fetchPriority="high"
-                decoding="async"
-                className="aspect-[16/10] w-full origin-right scale-[1.15] object-cover object-right sm:aspect-[16/7] sm:scale-[1.25]"
-              />
-            </figure>
           </div>
 
           <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 sm:px-6 sm:pb-16">
@@ -254,6 +246,18 @@ export function LandingPage() {
                 record and reflected in the queue.
               </p>
             </div>
+            <figure className="relative mt-8 overflow-hidden rounded-xl border border-border bg-surface shadow-overlay lg:hidden">
+              <img
+                src="/hero-clinic.webp"
+                alt=""
+                aria-hidden="true"
+                width="1920"
+                height="1054"
+                fetchPriority="high"
+                decoding="async"
+                className="aspect-[16/10] w-full origin-right scale-[1.15] object-cover object-right sm:aspect-[16/7] sm:scale-[1.25]"
+              />
+            </figure>
           </div>
         </section>
 
@@ -325,11 +329,12 @@ export function LandingPage() {
                 What works today
               </h2>
               <p className="mt-4 max-w-[46ch] text-[16px] leading-[1.65] text-pretty text-text-muted">
-                OPDFlow is an academic project with commercial intent. The current build covers the clinic shell and
-                the day from sign-in through check-in, appointments, queue, and doctor allocation.
+                OPDFlow is an academic project with commercial intent. The current build covers the outpatient day
+                from sign-in through check-in, queueing, consultation, documents, lab workflow, and analytics.
               </p>
               <p className="mt-3 max-w-[46ch] text-[15px] leading-[1.65] text-pretty text-text-muted">
-                Documents, lab orders, and analytics are planned for later phases and are not shown here as finished.
+                Hosted delivery of the Supabase Realtime channels and cloud file storage is still being verified, so
+                those surfaces keep a polling fallback rather than claiming live operation.
               </p>
             </div>
             <ul className="grid min-w-0 content-start gap-x-8 gap-y-5 lg:col-span-7">

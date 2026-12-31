@@ -26,7 +26,7 @@ import {
   canViewDocuments,
   documentUploadKinds,
 } from '../../lib/roles.js';
-import { realtimePollingInterval, useRealtimeChannel } from '../../lib/use-realtime-channel.js';
+import { realtimePollingInterval, useRealtimeTopicState } from '../../lib/use-realtime-channel.js';
 import { documentKindLabel, documentStatusLabel, formatBytes } from '../patients/patient-utils.js';
 import { DocumentShareDialog } from './DocumentShareDialog.jsx';
 import { DocumentUploadDialog } from './DocumentUploadDialog.jsx';
@@ -65,7 +65,7 @@ export function PatientDocumentsPanel({ clinicId, patientId, role, userId, timeZ
   const canUpload = canUploadDocuments(role) && documentUploadKinds(role).length > 0;
   const canShare = canShareDocuments(role);
 
-  const realtimeStatus = useRealtimeChannel(allowed ? `clinic:${clinicId}:documents` : null, {
+  const documentsRealtime = useRealtimeTopicState(allowed ? `clinic:${clinicId}:documents` : null, {
     events: DOCUMENT_REALTIME_EVENTS,
     queryKeys: [
       ['documents', clinicId],
@@ -75,6 +75,8 @@ export function PatientDocumentsPanel({ clinicId, patientId, role, userId, timeZ
     ],
     enabled: allowed,
   });
+  const realtimeStatus = documentsRealtime.status;
+  const realtimeStandby = documentsRealtime.standby;
 
   const documentsQuery = useQuery({
     queryKey: ['documents', clinicId, patientId],
@@ -146,7 +148,12 @@ export function PatientDocumentsPanel({ clinicId, patientId, role, userId, timeZ
         <CardHeader>
           <CardTitle as="h3">Patient documents</CardTitle>
           <div className="flex flex-wrap items-center gap-2">
-            <RealtimeStatusStrip status={realtimeStatus} pollingSeconds={DOCUMENTS_POLL_MS / 1000} subject="Documents" />
+            <RealtimeStatusStrip
+              status={realtimeStatus}
+              standby={realtimeStandby}
+              pollingSeconds={DOCUMENTS_POLL_MS / 1000}
+              subject="Documents"
+            />
             {canUpload ? (
               <Button size="sm" onClick={() => setUploadOpen(true)}>
                 <Upload aria-hidden="true" className="size-4" />

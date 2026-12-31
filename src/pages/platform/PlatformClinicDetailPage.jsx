@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertTriangle,
   ArrowLeft,
+  ExternalLink,
   MailPlus,
   Play,
   RefreshCw,
@@ -198,7 +199,17 @@ function ClinicProfileCard({ clinic, detailKey }) {
         <dl className="grid gap-x-8 gap-y-3 border-t border-border pt-4 sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-label font-semibold text-text-muted">Display path</dt>
-            <dd className="tabular mt-0.5 break-all text-body-sm font-medium text-text">/display/{clinic.slug}</dd>
+            <dd className="tabular mt-0.5 break-all text-body-sm font-medium">
+              <a
+                href={`/display/${clinic.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-sm text-brand-700 underline decoration-brand-600/40 underline-offset-2 hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+              >
+                /display/{clinic.slug}
+                <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
+              </a>
+            </dd>
           </div>
           <div className="min-w-0">
             <dt className="text-label font-semibold text-text-muted">Created</dt>
