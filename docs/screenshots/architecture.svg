@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 670" role="img" aria-labelledby="title desc">
+  <title id="title">OPDFlow system architecture</title>
+  <desc id="desc">A React single-page app talks over HTTPS to one Express API function on Vercel. The API talks to Supabase PostgreSQL through Prisma, publishes events to Supabase Realtime, and issues signed URLs for document storage in Cloudflare R2 or a local adapter. The browser also subscribes directly to Supabase Realtime with a short-lived JWT.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#0D9488"/>
+    </marker>
+    <style>
+      .font { font-family: Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+      .title { font-size: 26px; font-weight: 700; fill: #0F172A; letter-spacing: -0.4px; }
+      .subtitle { font-size: 14px; font-weight: 400; fill: #5F6C82; }
+      .card-title { font-size: 18px; font-weight: 700; fill: #0F172A; }
+      .card-sub { font-size: 12.5px; font-weight: 500; fill: #5F6C82; }
+      .box-title { font-size: 14.5px; font-weight: 600; fill: #0F172A; }
+      .box-sub { font-size: 12.5px; font-weight: 400; fill: #5F6C82; }
+      .line-text { font-size: 13px; font-weight: 400; fill: #334155; }
+      .edge-label { font-size: 11.5px; font-weight: 600; fill: #475569; }
+      .edge-label-teal { font-size: 11.5px; font-weight: 600; fill: #0F766E; }
+      .footnote { font-size: 12px; font-weight: 400; fill: #5F6C82; }
+      .tag { font-size: 12.5px; font-weight: 600; fill: #0F766E; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="670" rx="20" fill="#F8FAFC"/>
+
+  <rect x="40" y="34" width="38" height="4" rx="2" fill="#0D9488"/>
+  <text x="40" y="72" class="font title">OPDFlow system architecture</text>
+  <text x="40" y="96" class="font subtitle">One React SPA, one Express API function on Vercel, PostgreSQL as the source of truth.</text>
+
+  <!-- Browser card -->
+  <rect x="40" y="136" width="270" height="454" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="62" y="172" class="font card-title">Browser</text>
+  <text x="62" y="194" class="font card-sub">React SPA built with Vite</text>
+
+  <rect x="58" y="216" width="234" height="76" rx="10" fill="#F1F5F9"/>
+  <text x="74" y="247" class="font box-title">Staff &amp; doctor workspace</text>
+  <text x="74" y="269" class="font box-sub">Reception · Clinic admin · Doctor</text>
+
+  <rect x="58" y="306" width="234" height="76" rx="10" fill="#F1F5F9"/>
+  <text x="74" y="337" class="font box-title">Public site &amp; auth</text>
+  <text x="74" y="359" class="font box-sub">Landing · Sign in · Invitations</text>
+
+  <rect x="58" y="396" width="234" height="76" rx="10" fill="#F1F5F9"/>
+  <text x="74" y="427" class="font box-title">Waiting-room display</text>
+  <text x="74" y="449" class="font box-sub">TV and mobile · tokens only</text>
+
+  <rect x="58" y="500" width="234" height="48" rx="10" fill="#CCFBF1"/>
+  <text x="175" y="530" text-anchor="middle" class="font tag">Realtime registry · polling fallback</text>
+
+  <!-- Vercel card -->
+  <rect x="370" y="136" width="320" height="454" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <text x="392" y="172" class="font card-title">Vercel</text>
+  <text x="392" y="194" class="font card-sub">Static SPA + one serverless function</text>
+
+  <rect x="390" y="216" width="280" height="84" rx="10" fill="#F1F5F9"/>
+  <text x="406" y="249" class="font box-title">api/[...path].js</text>
+  <text x="406" y="271" class="font box-sub">Single Express function · /api/*</text>
+
+  <rect x="390" y="316" width="280" height="76" rx="10" fill="#F1F5F9"/>
+  <text x="406" y="347" class="font box-title">Auth, RBAC &amp; validation</text>
+  <text x="406" y="369" class="font box-sub">Better Auth sessions · Zod · audit log</text>
+
+  <rect x="390" y="408" width="280" height="76" rx="10" fill="#F1F5F9"/>
+  <text x="406" y="439" class="font box-title">withTenant(ctx)</text>
+  <text x="406" y="461" class="font box-sub">Prisma transaction + RLS claims</text>
+
+  <rect x="390" y="500" width="280" height="48" rx="10" fill="#F1F5F9"/>
+  <text x="530" y="530" text-anchor="middle" class="font box-sub">Post-commit event publisher</text>
+  <text x="530" y="573" text-anchor="middle" class="font footnote">Security headers · origin checks · rate limits</text>
+
+  <!-- Data services column -->
+  <rect x="750" y="136" width="410" height="132" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="778" cy="166" r="5" fill="#0D9488"/>
+  <text x="794" y="172" class="font card-title">Supabase PostgreSQL</text>
+  <text x="774" y="202" class="font line-text">Multi-tenant rows with row-level security policies</text>
+  <text x="774" y="224" class="font line-text">Exclusion constraints · atomic counters · audit trail</text>
+  <text x="774" y="246" class="font line-text">Prisma migrations over a direct connection</text>
+
+  <rect x="750" y="286" width="410" height="132" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="778" cy="316" r="5" fill="#0D9488"/>
+  <text x="794" y="322" class="font card-title">Supabase Realtime</text>
+  <text x="774" y="352" class="font line-text">Private Broadcast channels · Presence</text>
+  <text x="774" y="374" class="font line-text">Postgres Changes on three queue/appointment tables</text>
+  <text x="774" y="396" class="font line-text">Short-lived HS256 JWT minted by the API</text>
+
+  <rect x="750" y="436" width="410" height="154" rx="14" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.5"/>
+  <circle cx="778" cy="466" r="5" fill="#0D9488"/>
+  <text x="794" y="472" class="font card-title">Documents &amp; email</text>
+  <text x="774" y="502" class="font line-text">Cloudflare R2 private bucket (deployed)</text>
+  <text x="774" y="524" class="font line-text">Local filesystem storage adapter (development)</text>
+  <text x="774" y="546" class="font line-text">Opaque keys · hashed share tokens · signed URLs</text>
+  <text x="774" y="568" class="font line-text">Development outbox for invitation/reset links</text>
+
+  <!-- Edges -->
+  <line x1="310" y1="326" x2="370" y2="326" stroke="#64748B" stroke-width="1.6" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="340" y="314" text-anchor="middle" class="font edge-label">HTTPS</text>
+
+  <path d="M 180 136 C 180 122, 210 116, 250 116 L 1136 116 C 1170 116, 1180 128, 1180 158 L 1180 328 C 1180 342, 1172 350, 1160 350" fill="none" stroke="#0D9488" stroke-width="1.6" marker-end="url(#arrow-teal)"/>
+  <text x="760" y="106" text-anchor="middle" class="font edge-label-teal">WSS · server-minted JWT</text>
+
+  <line x1="690" y1="200" x2="750" y2="200" stroke="#64748B" stroke-width="1.6" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+  <text x="720" y="188" text-anchor="middle" class="font edge-label">Prisma</text>
+
+  <line x1="690" y1="352" x2="750" y2="352" stroke="#64748B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="720" y="340" text-anchor="middle" class="font edge-label">publish</text>
+
+  <line x1="690" y1="512" x2="750" y2="512" stroke="#64748B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="720" y="500" text-anchor="middle" class="font edge-label">presign</text>
+
+  <line x1="940" y1="268" x2="940" y2="286" stroke="#64748B" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="954" y="282" class="font edge-label">logical replication</text>
+
+  <text x="40" y="622" class="font footnote">Local development uses the local storage adapter and development email outbox.</text>
+  <text x="40" y="642" class="font footnote">Hosted Realtime, R2, and Vercel function execution are verified only where recorded in docs/IMPLEMENTATION_STATUS.md.</text>
+</svg>
