@@ -44,7 +44,7 @@ All colours come from these tokens. Components and pages must reference tokens (
 | `--color-surface` | `#FFFFFF` | Cards, panels, tables, inputs, modals |
 | `--color-surface-muted` | `#F1F5F9` | Table headers, secondary bands, disabled fields, sidebars |
 | `--color-text` | `#0F172A` | Primary text, headings, token numerals (Midnight Navy, 30%) |
-| `--color-text-muted` | `#64748B` | Secondary text, labels, metadata, placeholders |
+| `--color-text-muted` | `#5F6C82` | Secondary text, labels, metadata, placeholders |
 | `--color-text-subtle` | `#94A3B8` | Disabled text, decorative separators text, tertiary hints (not body copy) |
 | `--color-border` | `#E2E8F0` | Hairline borders, dividers, table rules, input borders |
 | `--color-success` | `#15803D` | Completed, paid, active, present (paired with text/icon) |
@@ -67,7 +67,7 @@ The display is the only dark surface in the MVP. Declared tokens: background Mid
 - Primary buttons are solid `brand-700` (`#0F766E`) with white text to meet AA; hover/pressed `brand-800` (`#115E59`). `brand-600` (`#0D9488`) is the brand accent for non-text marks, focus rings, and rails; small text/links use `brand-700` and hover to `brand-800`. Secondary buttons are white with a `1px` border and `text`; ghost buttons use text/brand with hover tint.
 - Emergency priority uses danger tokens plus the text "Emergency"; High uses warning plus "High"; Normal uses neutral/info plus "Normal". Priority is never signalled by colour alone.
 - Chart series use a fixed token sequence: brand-600, info, warning, success, brand-700, text-muted. Patterns/labels or direct labels accompany series so identity is not colour-only.
-- Text contrast: body text is `#0F172A` on white or `#F8FAFC`; muted text `#64748B` is for secondary copy on white or `#F8FAFC` (not on dark display). `#94A3B8` is not used for essential copy. Minimum contrast is WCAG 2.2 AA (4.5:1 normal text, 3:1 large text and UI boundaries).
+- Text contrast: body text is `#0F172A` on white or `#F8FAFC`; muted text `#5F6C82` is for secondary copy on white or `#F8FAFC` (not on dark display). `#94A3B8` is not used for essential copy. Minimum contrast is WCAG 2.2 AA (4.5:1 normal text, 3:1 large text and UI boundaries).
 
 ## 4. Typography
 

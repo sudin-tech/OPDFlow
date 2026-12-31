@@ -6,7 +6,7 @@
 - **One API function:** `api/[...path].js` exports the Express app assembled in `server/app.js`. Vercel's filesystem routing sends `/api/*` to that function; no second function or long-running server is deployed.
 - **No cron/worker:** OPDFlow does not use Vercel Cron or background workers. Realtime publish happens after commit in the API function; recovery uses the admin drain endpoint.
 
-Current `vercel.json` (hosted function execution still pending G4 verification):
+Current `vercel.json` (hosted function execution still pending G4 verification; `headers` shown abbreviated — it mirrors `config/shell-security-headers.js` for every source in `SHELL_ROUTE_SOURCES`):
 
 ```json
 {
@@ -17,16 +17,32 @@ Current `vercel.json` (hosted function execution still pending G4 verification):
     "api/[...path].js": {
       "runtime": "nodejs24.x",
       "memory": 1024,
-      "maxDuration": 30
+      "maxDuration": 30,
+      "includeFiles": "certs/**"
     }
   },
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; frame-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.r2.cloudflarestorage.com; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" },
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "value": "no-referrer" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
+        { "key": "Cross-Origin-Resource-Policy", "value": "same-origin" },
+        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+      ]
+    }
   ]
 }
 ```
 
-Vercel serves existing static files and functions in `/api` before applying rewrites, so `/api/*` reaches the function and other paths fall back to `index.html`. `maxDuration`, memory, and the Node runtime should be re-checked against the verified Vercel plan/runtime when G4 is run; do not raise limits blindly because the publisher budget is bounded.
+Vercel serves existing static files and functions in `/api` before applying rewrites, so `/api/*` reaches the function and other paths fall back to `index.html`. Shell `headers` are attached only to the explicit SPA route sources (`/`, `/index.html`, `/login`, `/accept-invitation`, `/forgot-password`, `/reset-password`, `/share`, `/app`, `/app/(.*)`, `/platform`, `/platform/(.*)`, `/display/(.*)`) so `/api/*` keeps the API CSP (`default-src 'none'`) and `Cache-Control: no-store`; `tests/unit/shell-security-headers.test.js` and `tests/integration/vercel-entry.test.js` assert parity. `maxDuration`, memory, and the Node runtime should be re-checked against the verified Vercel plan/runtime when G4 is run; do not raise limits blindly because the publisher budget is bounded.
 
 ## 2. Project setup
 
@@ -66,9 +82,11 @@ Only `VITE_`-prefixed values are embedded into the client bundle. **Never** pref
 
 ## 4. Headers and security
 
-- Set security headers in Express for API responses and via `vercel.json` headers for static assets where practical: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY` (or `frame-ancestors 'none'`), sensible Content-Security-Policy, `Permissions-Policy` minimizing browser features.
+- **API responses** (`server/middleware/security-headers.js`): `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, CSP `default-src 'none'; frame-ancestors 'none'`, `Cache-Control: no-store` on `/api`, and HSTS only when `NODE_ENV === 'production'`.
+- **Browser shell** (`config/shell-security-headers.js`): production CSP `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; frame-src 'self' blob:; connect-src 'self' https://*.supabase.co wss://*.supabase.co http://127.0.0.1:54321 ws://127.0.0.1:54321 https://*.r2.cloudflarestorage.com; worker-src 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'`, plus `nosniff`, frame denial, `Referrer-Policy: no-referrer`, minimal `Permissions-Policy`, COOP/CORP. `style-src 'unsafe-inline'` is required for Radix/toast/motion inline styles; `img-src`/`frame-src` allow `blob:` for the document viewer. Dev adds `'unsafe-inline'` to `script-src` and `ws://127.0.0.1:5173` to `connect-src` for Vite; preview stays strict. `vercel.json` mirrors these headers plus `Strict-Transport-Security: max-age=31536000; includeSubDomains` on explicit SPA route sources only (no `/api/*` overlap).
 - `.env` is never committed; Vercel preview deployments must use a non-production Supabase project or clearly separate preview configuration if one exists. Never point preview deployments at production patient data without access controls.
 - CORS allowlist includes the production origin and localhost development origin only; no wildcard with credentials.
+- Client bundle secrecy: run `npm run check:client-bundle` against the built `dist`; only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are public. Never prefix any server secret with `VITE_`. See `docs/SECURITY.md` §9/§11/§12.
 
 ## 5. Domain and HTTPS
 
@@ -78,10 +96,11 @@ Only `VITE_`-prefixed values are embedded into the client bundle. **Never** pref
 
 ## 6. Deploy checklist
 
-- [ ] `npm ci`, lint, unit/integration tests, build pass locally/CI.
+- [ ] `npm ci`, lint, unit/integration tests, build, `npm run check:client-bundle`, and `npm run test:e2e` pass locally/CI.
 - [ ] Database migrations applied to the target Supabase project with `DIRECT_URL` before deploying code that requires them.
-- [ ] Required environment variables set for the target environment; no secret in `VITE_*`.
+- [ ] Required environment variables set for the target environment; no secret in `VITE_*`; review `npm audit` (3 high Prisma CLI-chain advisories currently deferred pending Prisma 8, see `docs/SECURITY.md` §12/§13).
 - [ ] Deploy preview/production; confirm `/api/health` responds and a Prisma-backed read works (G4).
+- [ ] Check response headers on a shell route (`/`, `/login`, `/app`) and an API route: shell CSP/headers + HSTS from `vercel.json`, API CSP `default-src 'none'` + `Cache-Control: no-store`, and no CSP violations in the browser console.
 - [ ] Run a real smoke flow: sign in, switch clinic, check in, realtime update in a second browser, document upload, logout.
 - [ ] Check function logs for errors; confirm no secrets or PHI in logs.
 - [ ] Verify realtime gates G1/G2 were passed for the target Supabase project and recorded in `docs/IMPLEMENTATION_STATUS.md`.

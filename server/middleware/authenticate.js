@@ -23,6 +23,7 @@ export async function requireAuth(req, _res, next) {
     next(error);
   }
 }
+requireAuth.rbac = { kind: 'auth' };
 
 /** Log unexpected auth failures without leaking cookies or tokens. */
 export function logAuthFailure(requestId, error) {

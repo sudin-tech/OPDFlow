@@ -103,6 +103,15 @@ await addMembership({
 });
 await setActiveClinic(switcher.id, clinicA.id);
 
+// Phase 11 isolation fixture: a real patient that lives only in clinic B.
+const clinicBPatient = await createPatient({
+  clinicId: clinicB.id,
+  createdById: switcher.id,
+  patientCode: 'E2E-B-001',
+  fullName: 'E2E Clinic B Patient',
+  phone: '9800099001',
+});
+
 const resetUser = await createUser({
   email: 'reset@e2e.opdflow.local',
   name: 'Reset Nurse',
@@ -500,6 +509,37 @@ for (let index = 0; index < 6; index += 1) {
   });
 }
 
+// Phase 11 suspension fixture: an active clinic admin whose only clinic is
+// already suspended, with patient PHI that must never reach the shell or APIs.
+const clinicSuspended = await createClinic({
+  slug: 'e2e-suspended-clinic',
+  name: 'E2E Suspended Clinic',
+  displayName: 'E2E Suspended Clinic',
+  status: 'SUSPENDED',
+});
+
+const suspendedClinicAdmin = await createUser({
+  email: 'suspendedclinic@e2e.opdflow.local',
+  name: 'Suspended Clinic Admin',
+  password: E2E_PASSWORD,
+});
+await addMembership({
+  userId: suspendedClinicAdmin.id,
+  clinicId: clinicSuspended.id,
+  role: 'CLINIC_ADMIN',
+  displayName: 'Suspended Clinic Admin',
+  isPrimary: true,
+});
+await setActiveClinic(suspendedClinicAdmin.id, clinicSuspended.id);
+
+const suspendedClinicPatient = await createPatient({
+  clinicId: clinicSuspended.id,
+  createdById: suspendedClinicAdmin.id,
+  patientCode: 'E2E-SUS-001',
+  fullName: 'Suspended Clinic Patient',
+  phone: '9800099002',
+});
+
 const generalMedicine = await createDepartment({
   clinicId: clinicA.id,
   name: 'General Medicine',
@@ -556,6 +596,24 @@ const fixtures = {
     fullName: labPatient.fullName,
     patientCode: labPatient.patientCode,
     phone: labPatient.phone,
+  },
+  clinicBPatient: {
+    id: clinicBPatient.id,
+    fullName: clinicBPatient.fullName,
+    patientCode: clinicBPatient.patientCode,
+    phone: clinicBPatient.phone,
+  },
+  clinicSuspended: {
+    id: clinicSuspended.id,
+    slug: clinicSuspended.slug,
+    displayName: clinicSuspended.displayName,
+  },
+  suspendedClinicAdmin: { email: 'suspendedclinic@e2e.opdflow.local', name: 'Suspended Clinic Admin' },
+  suspendedClinicPatient: {
+    id: suspendedClinicPatient.id,
+    fullName: suspendedClinicPatient.fullName,
+    patientCode: suspendedClinicPatient.patientCode,
+    phone: suspendedClinicPatient.phone,
   },
   reception: { email: 'reception@e2e.opdflow.local', name: 'E2E Reception' },
   switcher: { email: 'switcher@e2e.opdflow.local', name: 'E2E Switcher' },

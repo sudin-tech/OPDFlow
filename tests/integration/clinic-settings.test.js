@@ -678,8 +678,17 @@ describe('clinic settings, catalogue, audit, and logo storage', () => {
     const wrongTypeUpload = await putLocalUpload(wrongSizeInit.body.uploadUrl, PNG_BYTES, 'image/jpeg');
     expect(wrongTypeUpload.status).toBe(415);
 
+    // Mutate the first base64url character (IV bytes) so the token is
+    // deterministically invalid; the trailing base64url padding bits are
+    // ignored by decoders and cannot reliably tamper the ciphertext.
+    const tamperedUrl = new URL(wrongSizeInit.body.uploadUrl, 'http://localhost');
+    const originalToken = tamperedUrl.searchParams.get('token');
+    tamperedUrl.searchParams.set(
+      'token',
+      `${originalToken[0] === 'A' ? 'B' : 'A'}${originalToken.slice(1)}`,
+    );
     const tampered = await putLocalUpload(
-      `${wrongSizeInit.body.uploadUrl.slice(0, -2)}xx`,
+      `${tamperedUrl.pathname}${tamperedUrl.search}`,
       PNG_BYTES,
       'image/png',
     );

@@ -7,7 +7,7 @@ import { allowedRolesFor, isPlatformCapability } from '../lib/rbac.js';
  * requireAuth. Sets `req.tenant` to { userId, clinicId, role, doctorId }.
  */
 export function requireClinicContext(allowedRoles = null) {
-  return (req, _res, next) => {
+  const middleware = (req, _res, next) => {
     try {
       if (!req.auth) throw unauthenticated();
       req.tenant = assertClinicContext(req.auth, allowedRoles);
@@ -16,6 +16,10 @@ export function requireClinicContext(allowedRoles = null) {
       next(error);
     }
   };
+  // Route-matrix tests introspect this metadata to verify every protected
+  // route declares its clinic role scope.
+  middleware.rbac = { kind: 'clinicContext', allowedRoles };
+  return middleware;
 }
 
 /** Require platform SUPER_ADMIN access. Sets `req.platform`. */
@@ -28,6 +32,7 @@ export function requirePlatformAdmin(req, _res, next) {
     next(error);
   }
 }
+requirePlatformAdmin.rbac = { kind: 'platformAdmin' };
 
 /**
  * Require a capability from the documented RBAC matrix.
@@ -41,7 +46,7 @@ export function requirePermission(capability) {
   if (!allowedRoles) {
     throw new Error(`Unknown RBAC capability: ${capability}`);
   }
-  return (req, _res, next) => {
+  const middleware = (req, _res, next) => {
     try {
       if (!req.auth) throw unauthenticated();
       if (isPlatformCapability(capability)) {
@@ -54,4 +59,11 @@ export function requirePermission(capability) {
       next(error);
     }
   };
+  middleware.rbac = {
+    kind: 'permission',
+    capability,
+    allowedRoles: [...allowedRoles],
+    platform: isPlatformCapability(capability),
+  };
+  return middleware;
 }

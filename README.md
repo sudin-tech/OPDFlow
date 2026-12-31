@@ -4,7 +4,7 @@
 
 OPDFlow is a multi-clinic outpatient department (OPD) management and digital health records platform designed for Nepal. It handles patient flow from appointment and check-in through priority queueing, doctor allocation, consultation records, documents, lab coordination, and real-data operational analytics.
 
-> Current status: **Phase 10 public landing finalization, waiting-room display live mode, Super Admin console polish, and realtime polish implemented locally** — local gates and E2E are run per phase and recorded in `docs/IMPLEMENTATION_STATUS.md` and `docs/TESTING.md`. Phase 10 is committed locally (not pushed); Phases 0–9 are pushed through `6c20bb8`, with Phase 9 documentation in local commit `9f13fa3`. Hosted realtime gates G1 and G2 pass on Supabase, G3 passes on local PostgreSQL 17 + test shim, while G4 remains Blocked pending a Vercel preview deployment and hosted live delivery still needs a hosted-environment check. R2 credentials are unverified so local storage is used; hosted display live delivery and design-skill scanners remain unverified/unavailable and are recorded honestly. See [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
+> Current status: **Phase 11 hardening, end-to-end verification, and launch readiness implemented locally** — local gates are run per phase and recorded in `docs/IMPLEMENTATION_STATUS.md` and `docs/TESTING.md`. Latest verified run (2026-12-31): lint 0 errors (2 pre-existing advisory warnings), 43 test files / 341 tests, production build, `npm run check:client-bundle` (101 text assets clean), and 38/38 Playwright E2E tests against the production bundle with the dev server stopped. Phase 11 is committed locally (not pushed); Phases 0–9 are pushed through `6c20bb8`, with Phase 9 docs in `9f13fa3` and Phase 10 in `2f2bfbb`. Hosted realtime gates G1 and G2 pass on Supabase, G3 passes on local PostgreSQL 17 + test shim, while G4 remains Blocked pending a Vercel preview deployment and hosted live delivery still needs a hosted-environment check. R2 credentials are unverified so local storage is used; hosted display live delivery and design-skill scanners remain unverified/unavailable; 3 high `npm audit` advisories remain in the Prisma CLI chain pending a Prisma 8 upgrade. All gaps are recorded honestly in [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md).
 
 ## Academic and product context
 
@@ -55,8 +55,9 @@ npm run dev
 npm run lint
 npm run test
 npm run build
-npm run test:e2e          # requires matching Playwright Chromium
-npm run verify:realtime   # G1–G4; failures (not Blocked) exit nonzero
+npm run check:client-bundle   # scans built dist for server-only env names/secrets
+npm run test:e2e              # requires matching Playwright Chromium; stop the dev server first
+npm run verify:realtime       # G1–G4; failures (not Blocked) exit nonzero
 ```
 
 Commands, test database setup, and environment names are documented in [`docs/TESTING.md`](docs/TESTING.md) and [`.env.test.example`](.env.test.example). Cloud project setup is in [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md) and [`docs/STORAGE.md`](docs/STORAGE.md). Demo seed accounts use synthetic data and local-only passwords; the seed refuses production targets.

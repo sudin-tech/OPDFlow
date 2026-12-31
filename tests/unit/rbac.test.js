@@ -90,6 +90,18 @@ describe('RBAC capability matrix', () => {
     expect(can('CLINIC_ADMIN', 'platform.audit.read')).toBe(false);
   });
 
+  it('enforces every capability against every known role from the matrix', () => {
+    const roles = ['SUPER_ADMIN', ...CLINIC_ROLES];
+    for (const [capability, allowed] of Object.entries(CAPABILITY_ROLES)) {
+      expect(Object.keys(CAPABILITY_ROLES).length, capability).toBeGreaterThan(0);
+      for (const role of roles) {
+        expect(can(role, capability), `${role} -> ${capability}`).toBe(allowed.includes(role));
+        const listed = capabilitiesForRole(role).includes(capability);
+        expect(listed, `${role} list -> ${capability}`).toBe(allowed.includes(role));
+      }
+    }
+  });
+
   it('returns null/empty for unknown capabilities or roles', () => {
     expect(allowedRolesFor('not.a.capability')).toBeNull();
     expect(can('CLINIC_ADMIN', 'not.a.capability')).toBe(false);
