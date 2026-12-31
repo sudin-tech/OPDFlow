@@ -166,8 +166,14 @@ export function LandingPage() {
       <SiteNav />
 
       <main id="main-content">
-        <section aria-labelledby="hero-heading" className="border-b border-border bg-bg">
-          <div className="mx-auto grid w-full max-w-[1200px] gap-8 px-4 pb-8 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-14 lg:pb-16 lg:pt-16">
+        <section aria-labelledby="hero-heading" className="relative isolate overflow-hidden border-b border-border bg-bg">
+          <img
+            src="/clinic-team.jpeg"
+            alt="Three clinicians in white coats standing together in a clinic."
+            className="pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-[center_20%]"
+          />
+          <div aria-hidden="true" className="absolute inset-0 -z-10 bg-bg/82" />
+          <div className="relative mx-auto grid w-full max-w-[1200px] gap-8 px-4 pb-8 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-14 lg:pb-16 lg:pt-16">
             <div className="min-w-0">
               <h1
                 id="hero-heading"
