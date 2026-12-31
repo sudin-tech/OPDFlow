@@ -208,3 +208,14 @@ Tests must not be skipped, loosened, or deleted to get green. When a failure is 
 | 2026-12-31 | 11 | Hosted G4 / hosted Realtime / R2 / email verification | Blocked / unverified | No Vercel project/preview credentials (`VERCEL_PREVIEW_URL` unset); hosted function execution unverified. Hosted Supabase live Realtime/document/display delivery not exercised locally (authenticated display degrades to Reconnecting/Offline and polling drives updates). External R2 and email delivery unverified; local storage adapter and dev outbox only. |
 
 Add a row or section for every phase gate run, including what was blocked and why.
+
+| Date | Phase | Check | Result | Notes |
+|---|---|---|---|---|
+| 2026-12-31 | 11 follow-up | Targeted maintenance tests | Passed | 3 files / 10 tests (52.27s): `tests/unit/maintenance-cleanup.test.js` (4 CLI/schema), `tests/integration/maintenance-cleanup.test.js` (5 dry-run/cleanup/privacy, storage rollback/retry, `SKIP LOCKED`, bounded batches), `tests/integration/db/migrations.test.js` (9 migrations). |
+| 2026-12-31 | 11 follow-up | `npm run lint` | Passed | 0 errors, 2 pre-existing advisory `react-refresh/only-export-components` warnings (`Button.jsx`, `Toast.jsx`). |
+| 2026-12-31 | 11 follow-up | `npm run test` | Passed | 45 files / 350 tests pass (719.08s, exit 0). New maintenance coverage: dry-run mutates nothing (rows/storage/audit/realtime), stale `PENDING` rows and objects cleaned with audit `document.pending_cleaned` (`{ kind }` only, null actor) and `document.updated` `{ kind, status }` only, recent/READY/QUARANTINED untouched, idempotency rows including stale `IN_PROGRESS` removed with one `maintenance.idempotency_cleaned` audit per run, storage failure rolls back and retries, `SKIP LOCKED` defers locked row to next run, `maxBatches`/`batchSize` bounds and `limitReached`. |
+| 2026-12-31 | 11 follow-up | `npm run build` | Passed | Vite 8 production build passed; existing chunk-size advisory only (`index-B7d2Og3z.js` 610.91 kB / 186.68 kB gzip). |
+| 2026-12-31 | 11 follow-up | `npm run check:client-bundle` | Passed | 101 text assets scanned; no server-only env names or secret values found. |
+| 2026-12-31 | 11 follow-up | `npm run maintenance:cleanup` CLI smoke | Passed | `--help` usage; `--dry-run --batch-size 50 --max-batches 2` returned JSON summary with zero candidates against local DB; unknown option `--bogus` exited 1 with `Unknown option: --bogus`. |
+| 2026-12-31 | 11 follow-up | `npm run test:e2e` | Not rerun | Follow-up is script/library + indexes + docs only (no route, UI, or runtime API change); latest E2E evidence remains Phase 11 38/38. |
+| 2026-12-31 | 11 follow-up | Hosted R2 deletion / hosted cleanup execution | Unverified | Local storage adapter only; hosted R2 object deletion and hosted invocation of the manual script were not exercised. |

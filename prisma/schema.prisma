@@ -257,6 +257,7 @@ model IdempotencyKey {
 
   @@unique([clinicId, scope, key])
   @@index([clinicId, createdAt])
+  @@index([createdAt])
   @@map("idempotency_keys")
 }
 
@@ -740,6 +741,7 @@ model Document {
 
   @@index([clinicId, patientId, createdAt])
   @@index([clinicId, status])
+  @@index([status, createdAt])
   @@map("documents")
 }
 

@@ -153,5 +153,5 @@ No phase may claim realtime is working until G1 and G2 are recorded as passed or
 - **Logging:** request ID, user ID, clinic ID, route, status, duration. Clinical content, tokens, and credentials never logged.
 - **Error handling:** central Express error handler; client shows actionable errors and never fails silently. API returns stable error codes.
 - **Backups and recovery:** Supabase managed backups per plan; R2 versioning/backup policy documented for production. Local dev data is disposable.
-- **Retention:** `realtime_events` seven days; audit logs retained per clinic policy; document shares revocable with expiry; no background cron in MVP (opportunistic cleanup in admin/maintenance endpoints).
+- **Retention:** `realtime_events` seven days (platform drain and purge); audit logs retained per clinic policy; document shares revocable with expiry. Stale `PENDING` document uploads and expired `idempotency_keys` are cleaned by manual maintenance (`npm run maintenance:cleanup`, default 24h windows, bounded batches; `--dry-run` first) rather than a cron or background worker, with storage-object deletion and batch rollback on failure.
 - **Monitoring:** Vercel function logs, Supabase logs, and realtime publish failure records visible to platform admins. No external APM vendor in MVP.

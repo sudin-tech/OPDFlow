@@ -51,6 +51,8 @@ Recommended starting policy (confirm with counsel and clinic policy):
 | Patient clinical records (consultations, prescriptions, lab results) | Retained as required by applicable medical record rules and clinic policy; commonly long-term/several years after last visit. Verify the legal minimum for Nepal before setting a number | Soft-deleted documents are not purged immediately; legal holds may apply |
 | Audit logs | At least the limitation period for civil/regulatory claims; 6 years is a common baseline suggestion to review | Append-only; metadata only |
 | Realtime event rows | 7 days, then purged via maintenance/drain | Payloads are non-PHI but retained briefly |
+| Stale `PENDING` document uploads | 24 hours by default, then manual maintenance cleanup (`npm run maintenance:cleanup`) | Row marked `DELETED` after the stored object is deleted; cleanup rolls back on storage failure and can be rerun safely |
+| `idempotency_keys` replay ledger | 24 hours by default, then manual maintenance cleanup | Scoped replay responses deleted in bounded batches; audit records count/cutoff only; no automatic cron in MVP |
 | Document share access logs | Retention aligned with audit policy (e.g. 3–6 years) | No raw tokens stored |
 | Dev outbox emails (dev only) | Short local retention; gitignored; deleted with dev data | No production email |
 | Seed/demo data | Disposable; must be labelled and never merged with real clinic data | Synthetic only |

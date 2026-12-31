@@ -143,14 +143,14 @@ Clinic-scoped replay ledger for `Idempotency-Key` on patient create, appointment
 |---|---|---|
 | `id` | uuid pk | |
 | `clinic_id` | uuid FK `clinics` | Cascade delete |
-| `scope` | text | `patients.create`, `appointments.create`, `appointments.check_in`; non-blank check |
+| `scope` | text | `patients.create`, `appointments.create`, `appointments.check_in`, `queue.walk_ins`, `queue.entries.create`; non-blank check |
 | `key` | text | 8-128 characters validated at the API boundary |
 | `request_hash` | text | SHA-256 of the canonical request (scope + body/appointment ID); mismatch returns 409 `IDEMPOTENCY_KEY_REUSED` |
 | `status` | text | `IN_PROGRESS` or `COMPLETED` |
 | `response_json` | jsonb nullable | Original response stored before commit for replay; contains the scoped patient/appointment response, never queried outside `withTenant()` |
 | `created_at`, `updated_at` | timestamptz | |
 
-Unique `(clinic_id, scope, key)`; index `(clinic_id, created_at)`. RLS restricts rows to the claim's clinic and `CLINIC_ADMIN`/`NURSE`/`RECEPTIONIST`, plus the restrictive `app.is_api_transaction()` guard; only API tenant transactions can read/write. Rows are inserted and completed in the same transaction as the business mutation, so rollback removes the claim. **MVP limitation:** no automatic purge job exists yet; ledger rows and their stored response snapshots are retained until a documented retention cleanup is added.
+Unique `(clinic_id, scope, key)`; index `(clinic_id, created_at)` and maintenance index `(created_at)` (migration `20261231093000_maintenance_cleanup_indexes`). RLS restricts rows to the claim's clinic and `CLINIC_ADMIN`/`NURSE`/`RECEPTIONIST`, plus the restrictive `app.is_api_transaction()` guard; only API tenant transactions can read/write. Rows are inserted and completed in the same transaction as the business mutation, so rollback removes the claim. **Retention:** expired rows (default 24 hours, including stale `IN_PROGRESS`) are deleted by manual maintenance (`npm run maintenance:cleanup`, `server/lib/maintenance-cleanup.js`) in bounded `FOR UPDATE SKIP LOCKED` batches; no cron or background worker runs in MVP. When rows are deleted the run writes one system audit `maintenance.idempotency_cleaned` (`clinicId: null`, `actorUserId: null`, metadata `{ deleted, retentionHours, cutoff }`); `--dry-run` counts only.
 
 ### `appointments`
 
@@ -246,7 +246,7 @@ Clinical content is never sent over Realtime. Broadcasts only signal `consultati
 
 ### `documents`, `document_shares`, `document_share_accesses`
 
-- `documents`: `id`, `clinic_id`, `patient_id`, `consultation_id` nullable, `lab_order_id` nullable, `uploaded_by`, `kind` enum `DocumentKind` (`LAB_REPORT`, `REFERRAL`, `PRESCRIPTION_SCAN`, `CONSENT`, `IDENTITY`, `OTHER`), `status` enum `DocumentStatus` (`PENDING`, `READY`, `QUARANTINED`, `DELETED`) default `PENDING`, `storage_key` text unique (opaque, never exposed in payloads), `mime_type`, `size_bytes` bigint, `checksum_sha256` nullable, `title` text nullable (never broadcast), `created_at`, `updated_at`. Index `(clinic_id, patient_id, created_at)`, `(clinic_id, status)`.
+- `documents`: `id`, `clinic_id`, `patient_id`, `consultation_id` nullable, `lab_order_id` nullable, `uploaded_by`, `kind` enum `DocumentKind` (`LAB_REPORT`, `REFERRAL`, `PRESCRIPTION_SCAN`, `CONSENT`, `IDENTITY`, `OTHER`), `status` enum `DocumentStatus` (`PENDING`, `READY`, `QUARANTINED`, `DELETED`) default `PENDING`, `storage_key` text unique (opaque, never exposed in payloads), `mime_type`, `size_bytes` bigint, `checksum_sha256` nullable, `title` text nullable (never broadcast), `created_at`, `updated_at`. Index `(clinic_id, patient_id, created_at)`, `(clinic_id, status)`, maintenance index `(status, created_at)` (migration `20261231093000_maintenance_cleanup_indexes`).
 - `document_shares`: `id`, `clinic_id`, `document_id` (cascade), `created_by`, `token_hash` unique (SHA-256 of a random 256-bit token), `expires_at`, `max_accesses` int nullable, `access_count` int default 0, `revoked_at` nullable, `created_at`, `updated_at`. Index `(clinic_id, document_id)`. The raw token is returned once at creation and never stored/logged.
 - `document_share_accesses` (append-only): `id`, `share_id` (cascade), `accessed_at` default now, `ip_hash` nullable (HMAC/SHA-256, not raw IP), `user_agent` truncated nullable (<=200). Index `(share_id, accessed_at)`. No updates/deletes by application.
 
@@ -314,3 +314,4 @@ Migration `20261231090000_phase10_display_state` adds `app.load_display_queue_ro
 - Exclusion constraint protects doctor appointment slots; service transactions with row locks protect queue transitions and token counters.
 - Append-only tables (`queue_events`, `audit_logs`, `document_share_accesses`) have no update/delete route; retention is a policy decision documented in `docs/COMPLIANCE.md` and `docs/SECURITY.md`.
 - `realtime_events` retention is 7 days. No cron runs cleanup in MVP.
+- Stale `PENDING` documents and expired `idempotency_keys` are cleaned by manual maintenance (`npm run maintenance:cleanup`, `server/lib/maintenance-cleanup.js`), not a cron or HTTP route. Defaults: 24-hour windows, `batchSize` 100 (max 500), `maxBatches` 20 (max 1000), `--dry-run` counts only. Document cleanup locks candidates with `FOR UPDATE SKIP LOCKED`, deletes the stored object, marks the row `DELETED`, audits `document.pending_cleaned` (`actorUserId: null`, metadata `{ kind }`), and enqueues `document.updated` (`{ kind, status }` only); a storage failure rolls back the batch so rows retry on the next run. Idempotency cleanup deletes rows older than the cutoff (including stale `IN_PROGRESS`) and writes one `maintenance.idempotency_cleaned` audit per run with `{ deleted, retentionHours, cutoff }` when rows were removed. The script uses the direct owner/service database path like the platform realtime purge and does not weaken RLS. Migration `20261231093000_maintenance_cleanup_indexes` adds `documents_status_created_at_idx (status, created_at)` and `idempotency_keys_created_at_idx (created_at)`.
