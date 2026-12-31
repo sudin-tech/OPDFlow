@@ -4,17 +4,17 @@ Work proceeds sequentially. Each phase ends with green local gates (lint, tests,
 
 | Phase | Theme | Status |
 |---|---|---|
-| 0 | Discovery, architecture, planning, tooling | **Complete** (this commit) |
-| 1 | Full-stack project foundation and verification gates | Next |
-| 2 | Design system, app shell, public/auth/display shells | Planned |
-| 3 | Authentication, sessions, active clinic context, realtime identity | Planned |
-| 4 | Clinics, onboarding, staff, invitations, clinic switcher | Planned |
-| 5 | Patients, appointments, availability, calendar | Planned |
-| 6 | Queue engine, doctor allocation, live queue UI | Planned |
-| 7 | Clinical workspace, prescriptions, history | Planned |
-| 8 | Documents, sharing, lab workflow | Planned |
-| 9 | Analytics, forecasting, audit views, platform aggregates | Planned |
-| 10 | Landing page, waiting-room display live mode, Super Admin console, realtime polish | Planned |
+| 0 | Discovery, architecture, planning, tooling | **Complete** |
+| 1 | Full-stack project foundation and verification gates | **Complete** (local gates + hosted G1/G2/G3; G4 Blocked) |
+| 2 | Design system, app shell, public/auth/display shells | **Complete** |
+| 3 | Authentication, sessions, active clinic context, realtime identity | **Complete** |
+| 4 | Clinics, onboarding, staff, invitations, clinic switcher | **Complete** |
+| 5 | Patients, appointments, availability, calendar | **Complete** |
+| 6 | Queue engine, doctor allocation, live queue UI | **Complete** |
+| 7 | Clinical workspace, prescriptions, history | **Complete** |
+| 8 | Documents, sharing, lab workflow | **Complete** |
+| 9 | Analytics, forecasting, audit views, platform aggregates | **Complete locally** (local gates green; docs updated; pushed with Phase 9 commits) |
+| 10 | Landing page, waiting-room display live mode, Super Admin console, realtime polish | **Next** |
 | 11 | Hardening, full E2E, isolation/suspension verification, launch readiness | Planned |
 
 ## Phase 0 — Discovery and architecture (complete)
@@ -109,6 +109,8 @@ Exit gate: `npm run lint`, `npm run test`, `npm run build` green; local database
 - UI: analytics page with accessible hand-built SVG charts + table equivalents, sample-size notes, empty/insufficient states, forecast labelled projection.
 - Clinic audit log page for CA; platform aggregate metrics API (real counts only, no patient rows) and realtime events status/drain endpoint with authorization.
 - Tests: aggregation correctness on seeded synthetic data, timezone boundaries, forecast thresholds, platform aggregate excludes patient identifiers; E2E analytics reflects actions just performed; commit.
+
+**Status: Complete locally (Phase 9).** Backend aggregate APIs, forecast service, CA-only CSV export, accessible `/app/analytics` workspace, `/app/audit` clinic audit page for CA, Phase 9 migration/RLS functions, unit/integration/database tests, and `tests/e2e/phase9.spec.js` are implemented. Platform aggregate metrics and realtime drain reuse the Phase 4 `SUPER_ADMIN` endpoints (`GET /api/platform/metrics`, realtime status/drain), documented in §4.3. Exact contracts are in `docs/API.md` §4.12 and the Phase 9 decision in ADR-035; gate evidence is in `docs/IMPLEMENTATION_STATUS.md` and `docs/TESTING.md`. Hosted G4 and hosted live services remain external blockers carried forward.
 
 ## Phase 10 — Public landing, waiting-room display live mode, Super Admin console, realtime polish
 

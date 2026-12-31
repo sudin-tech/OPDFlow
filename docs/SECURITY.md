@@ -65,6 +65,7 @@ Legend: `F` full (create/read/update where applicable), `R` read, `W` write/upda
 | Lab order status updates | – | R | O read/update status? | W sample/status | – | W |
 | Documents (view/upload/share) | – | F metadata/share | F for own patients | Upload/view own patients | Upload/view non-clinical docs; no clinical notes | Upload/view lab reports; lab orders |
 | Clinic analytics (aggregate only) | – | F | R aggregate | – | – | – |
+| Clinic analytics CSV export (aggregates only) | – | F | – | – | – | – |
 | Clinic audit log | – | R | – | – | – | – |
 | Notifications | Own | Own | Own | Own | Own | Own |
 
@@ -72,6 +73,8 @@ Notes:
 
 - "Own/assigned" is enforced in the query: a doctor sees only patients/consultations/appointments/queue entries assigned to their `doctor_id` unless they have an additional role or explicit covering policy added in a documented phase decision. Clinic admins manage operations but do not read clinical note content by default.
 - Receptionists and lab technicians never receive clinical notes, diagnoses, or prescriptions from any endpoint. Patient endpoints return role-shaped projections, not raw records with fields hidden only in the UI.
+- Phase 9 capabilities: `clinic.analytics.read` = CA/DR (overview, queue, doctors, services, forecast; aggregate JSON only); `clinic.analytics.export` = CA only (CSV of the same aggregates); `clinic.audit.read` = CA only (`GET /api/clinic/audit` reused by the `/app/audit` page). Analytics responses never include patient rows, identifiers, notes, or document metadata, and the CSV has no patient-level rows.
+- **Analytics database functions:** migration `20261227090000_phase9_analytics` adds six `SECURITY DEFINER` functions in `app` (`analytics_guard`, `analytics_overview`, `analytics_queue`, `analytics_doctors`, `analytics_services`, `analytics_daily_series`) with `SET search_path = ''`, `PUBLIC` execute revoked, and `EXECUTE` granted only to `authenticated`. Because they bypass tenant RLS to compute clinic-wide aggregates (needed for doctors and clinic admins under ADR-018), each checks `app.analytics_guard()` first: authenticated JWT, inside an API transaction (`app.is_api_transaction()`), clinic role `CLINIC_ADMIN` or `DOCTOR`, and returns only the clinic from `app.jwt_clinic_id()`. Functions return aggregate JSON only, accept range bounds as parameters, and validate `p_from < p_to` and required timezone. Integration tests call them outside a valid CA/DR API transaction and confirm denial, and verify outputs contain no patient identifiers.
 - Every new route must add a row or update this matrix and have Supertest coverage for each role (allowed and denied).
 
 ## 5. Multi-tenancy and database enforcement
