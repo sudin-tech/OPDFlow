@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Check, Menu, X } from 'lucide-react';
-import { cn } from '../lib/cn.js';
 import { Logo } from '../components/ui/Logo.jsx';
 import { Button } from '../components/ui/Button.jsx';
 import { FlowRail } from '../components/ui/FlowRail.jsx';
@@ -76,16 +75,8 @@ const CURRENT_COVERAGE = [
   'Public waiting-room display that never shows patient names',
 ];
 
-function FloatingNav() {
-  const [scrolled, setScrolled] = useState(false);
+function SiteNav() {
   const [menuOpen, setMenuOpen] = useState(false);
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 16);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -96,77 +87,66 @@ function FloatingNav() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [menuOpen]);
 
-  const solid = scrolled || menuOpen;
-
   return (
-    <header className="fixed inset-x-0 top-3 z-50 px-3 sm:top-4 sm:px-6">
-      <div
-        className={cn(
-          'relative mx-auto w-full max-w-[1200px] rounded-xl border transition-[background-color,border-color,box-shadow] duration-200',
-          solid
-            ? 'border-border bg-surface shadow-overlay'
-            : 'border-surface/70 bg-surface/85 shadow-[0_10px_30px_-18px_rgba(15,23,42,0.28)] backdrop-blur-md',
-        )}
-      >
-        <div className="flex items-center justify-between gap-3 px-3 py-2 sm:px-4">
-          <Link
-            to="/"
-            aria-label="OPDFlow home"
-            className="inline-flex min-h-11 shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+    <header className="sticky top-0 z-50 border-b border-border bg-surface">
+      <div className="mx-auto flex w-full max-w-[1200px] items-center justify-between gap-3 px-4 py-2 sm:px-6">
+        <Link
+          to="/"
+          aria-label="OPDFlow home"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600"
+        >
+          <Logo />
+        </Link>
+
+        <nav aria-label="Primary" className="hidden lg:block">
+          <ul className="flex items-center gap-1">
+            {NAV_LINKS.map((item) => (
+              <li key={item.href}>
+                <a
+                  href={item.href}
+                  className="inline-flex min-h-11 items-center rounded-md px-3 text-body-sm font-medium text-text/80 transition-colors duration-150 hover:bg-surface-muted hover:text-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600"
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          <Button asChild size="sm" className="min-h-11 px-4 md:min-h-10">
+            <Link to="/login">Sign in</Link>
+          </Button>
+          <button
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="site-nav-menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            onClick={() => setMenuOpen((open) => !open)}
+            className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-text transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden"
           >
-            <Logo />
-          </Link>
-
-          <nav aria-label="Primary" className="hidden lg:block">
-            <ul className="flex items-center gap-1">
-              {NAV_LINKS.map((item) => (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    className="inline-flex min-h-11 items-center rounded-md px-3 text-body-sm font-medium text-text/80 transition-colors duration-150 hover:bg-surface-muted hover:text-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button asChild size="sm" className="min-h-11 px-4 md:min-h-10">
-              <Link to="/login">Sign in</Link>
-            </Button>
-            <button
-              type="button"
-              aria-expanded={menuOpen}
-              aria-controls="site-nav-menu"
-              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
-              onClick={() => setMenuOpen((open) => !open)}
-              className="inline-flex size-11 items-center justify-center rounded-md border border-border bg-surface text-text transition-colors duration-150 hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 lg:hidden"
-            >
-              {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
-            </button>
-          </div>
+            {menuOpen ? <X aria-hidden="true" className="size-5" /> : <Menu aria-hidden="true" className="size-5" />}
+          </button>
         </div>
-
-        {menuOpen ? (
-          <nav id="site-nav-menu" aria-label="Homepage sections" className="border-t border-border px-3 pb-3 pt-2 lg:hidden">
-            <ul className="flex flex-col gap-1">
-              {NAV_LINKS.map((item) => (
-                <li key={item.href}>
-                  <a
-                    href={item.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="flex min-h-11 items-center rounded-md px-3 text-body-sm font-medium text-text/80 transition-colors duration-150 hover:bg-surface-muted hover:text-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600"
-                  >
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
-        ) : null}
       </div>
+
+      {menuOpen ? (
+        <nav id="site-nav-menu" aria-label="Homepage sections" className="border-t border-border px-4 pb-4 pt-2 sm:px-6 lg:hidden">
+          <ul className="flex flex-col gap-1">
+            {NAV_LINKS.map((item) => (
+              <li key={item.href}>
+                <a
+                  href={item.href}
+                  onClick={() => setMenuOpen(false)}
+                  className="flex min-h-11 items-center rounded-md px-2 text-body-sm font-medium text-text/80 transition-colors duration-150 hover:bg-surface-muted hover:text-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-600"
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      ) : null}
     </header>
   );
 }
@@ -183,35 +163,23 @@ export function LandingPage() {
         Skip to main content
       </a>
 
-      <FloatingNav />
+      <SiteNav />
 
       <main id="main-content">
-        <section aria-labelledby="hero-heading" className="relative isolate overflow-hidden">
-          <img
-            src="/hero-clinic.webp"
-            alt=""
-            aria-hidden="true"
-            width="1920"
-            height="1054"
-            fetchPriority="high"
-            decoding="async"
-            className="pointer-events-none absolute inset-0 -z-20 hidden h-full w-full object-cover object-right lg:block"
-          />
-          <div aria-hidden="true" className="landing-hero-scrim absolute inset-0 -z-10 hidden lg:block" />
-
-          <div className="mx-auto w-full max-w-[1200px] px-4 pb-10 pt-28 sm:px-6 sm:pb-12 sm:pt-36 lg:pb-12 lg:pt-40">
-            <div className="max-w-[640px]">
+        <section aria-labelledby="hero-heading" className="border-b border-border bg-bg">
+          <div className="mx-auto grid w-full max-w-[1200px] gap-8 px-4 pb-8 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] lg:items-center lg:gap-14 lg:pb-16 lg:pt-16">
+            <div className="min-w-0">
               <h1
                 id="hero-heading"
-                className="landing-stage font-display text-[clamp(2.5rem,5.2vw,4.25rem)] font-bold leading-[1.05] tracking-[-0.035em] text-balance text-text"
+                className="landing-stage font-display text-[36px] font-bold leading-[44px] tracking-[-0.03em] text-balance text-text sm:text-display-lg"
               >
                 Run the outpatient day in order.
               </h1>
-              <p className="landing-stage landing-stage-1 mt-5 max-w-[54ch] text-[17px] leading-[1.65] text-pretty text-text/80 sm:mt-6 sm:text-[19px]">
+              <p className="landing-stage landing-stage-1 mt-4 max-w-[54ch] text-[17px] leading-[1.65] text-pretty text-text/80 sm:mt-6 sm:text-[19px]">
                 OPDFlow brings check-in, queueing, doctor allocation, consultations, documents, and clinic analytics
                 into one shared workflow for Nepali outpatient departments.
               </p>
-              <div className="landing-stage landing-stage-2 mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 sm:mt-9">
+              <div className="landing-stage landing-stage-2 mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 sm:mt-8">
                 <Button asChild size="lg" className="min-h-12 px-6 text-[15px]">
                   <Link to="/login">
                     Sign in to OPDFlow
@@ -225,39 +193,33 @@ export function LandingPage() {
                   See how the day runs
                 </a>
               </div>
-              <p className="landing-stage landing-stage-3 mt-4 text-[13px] leading-5 text-text/75 sm:mt-5">
+              <p className="landing-stage landing-stage-3 mt-3 text-[13px] leading-5 text-text/75 sm:mt-5">
                 Accounts are created by clinic invitation. There is no public sign-up.
               </p>
             </div>
 
-          </div>
-
-          <div className="mx-auto w-full max-w-[1200px] px-4 pb-14 sm:px-6 sm:pb-16">
-            <div className="landing-stage landing-stage-3 rounded-xl border border-border bg-surface p-5 sm:p-6 lg:flex lg:items-center lg:gap-8">
-              <p className="shrink-0 text-label font-semibold text-text-muted">The OPD day</p>
-              <FlowRail
-                stages={OPD_DAY_STAGES}
-                variant="diagram"
-                ariaLabel="Outpatient day stages: arrive, check in, wait, consult, complete"
-                className="mt-6 lg:mt-0 lg:flex-1"
-              />
-              <p className="mt-6 max-w-[36ch] text-[13px] leading-[1.6] text-text-muted lg:mt-0">
-                One patient journey, from arrival to a completed consultation. Every stage is recorded in the patient
-                record and reflected in the queue.
-              </p>
+            <div className="landing-stage landing-stage-3 min-w-0">
+              <div className="rounded-xl border border-border bg-surface p-5 sm:p-6">
+                <p className="text-label font-semibold text-text-muted">The OPD day</p>
+                <div className="mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-start gap-4 sm:gap-8">
+                  <FlowRail
+                    stages={OPD_DAY_STAGES}
+                    orientation="vertical"
+                    variant="diagram"
+                    ariaLabel="Outpatient day stages: arrive, check in, wait, consult, complete"
+                  />
+                  <div className="border-l border-border pl-4 sm:pl-8">
+                    <p className="text-label font-semibold text-text-muted">Token</p>
+                    <p className="tabular mt-2 text-[56px] font-bold leading-none tracking-[-0.04em] text-text sm:text-[72px]">
+                      014
+                    </p>
+                  </div>
+                </div>
+                <p className="mt-5 border-t border-border pt-4 text-[13px] leading-5 text-text-muted">
+                  Illustration of the OPD day. Token 014 is a sample, not live clinic data.
+                </p>
+              </div>
             </div>
-            <figure className="relative mt-8 overflow-hidden rounded-xl border border-border bg-surface shadow-overlay lg:hidden">
-              <img
-                src="/hero-clinic.webp"
-                alt=""
-                aria-hidden="true"
-                width="1920"
-                height="1054"
-                fetchPriority="high"
-                decoding="async"
-                className="aspect-[16/10] w-full origin-right scale-[1.15] object-cover object-right sm:aspect-[16/7] sm:scale-[1.25]"
-              />
-            </figure>
           </div>
         </section>
 
@@ -280,7 +242,7 @@ export function LandingPage() {
               <ol className="grid min-w-0 gap-x-12 gap-y-10 md:grid-cols-2 lg:col-span-8">
                 {DAY_STEPS.map((step, index) => (
                   <li key={step.title} className="min-w-0">
-                    <span className="tabular block font-display text-[20px] font-bold leading-none text-brand-600">
+                    <span className="tabular block font-display text-[20px] font-bold leading-none text-text-muted">
                       {index + 1}
                     </span>
                     <h3 className="mt-3 text-[18px] font-semibold leading-7 text-text">{step.title}</h3>
@@ -342,7 +304,7 @@ export function LandingPage() {
                 <li key={item} className="flex min-w-0 items-start gap-3">
                   <Check
                     aria-hidden="true"
-                    className="mt-0.5 size-[18px] shrink-0 text-brand-600"
+                    className="mt-1 size-4 shrink-0 text-text-muted"
                     strokeWidth={2}
                   />
                   <span className="text-[15px] leading-[1.65] text-text">{item}</span>
@@ -378,19 +340,64 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="bg-surface">
-        <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-4 py-8 sm:px-6 md:flex-row md:items-center md:justify-between md:gap-8">
-          <Logo iconOnly className="shrink-0" />
-          <p className="max-w-[640px] text-[13px] leading-5 text-pretty text-text-muted">
-            OPDFlow is an academic project with commercial intent, built for outpatient departments in Nepal. No
-            patient data is shown on this page.
-          </p>
-          <Link
-            to="/login"
-            className="inline-flex min-h-11 shrink-0 items-center self-start rounded-md text-[13px] font-semibold text-brand-700 underline underline-offset-4 transition-colors duration-150 hover:text-brand-800 md:self-auto"
-          >
-            Sign in
-          </Link>
+      <footer className="border-t border-border bg-surface">
+        <div className="mx-auto w-full max-w-[1200px] px-4 py-12 sm:px-6 lg:py-16">
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-16">
+            <div className="min-w-0">
+              <Logo />
+              <p className="mt-4 max-w-[46ch] text-[15px] leading-[1.65] text-pretty text-text-muted">
+                Outpatient workflow for Nepali clinics. Check-in, priority queueing, doctor allocation, consultations,
+                documents, lab orders, and analytics in one shared record.
+              </p>
+              <p className="mt-3 max-w-[46ch] text-[13px] leading-5 text-pretty text-text-muted">
+                Public pages never show patient data.
+              </p>
+            </div>
+
+            <nav aria-label="Footer" className="grid min-w-0 grid-cols-2 gap-8 sm:gap-12">
+              <div className="min-w-0">
+                <h2 className="text-label font-semibold text-text">Explore</h2>
+                <ul className="mt-3 flex flex-col gap-1">
+                  {NAV_LINKS.map((item) => (
+                    <li key={item.href}>
+                      <a
+                        href={item.href}
+                        className="inline-flex min-h-11 items-center rounded-sm text-[15px] text-text-muted transition-colors duration-150 hover:text-text"
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-label font-semibold text-text">Access</h2>
+                <ul className="mt-3 flex flex-col gap-1">
+                  <li>
+                    <Link
+                      to="/login"
+                      className="inline-flex min-h-11 items-center rounded-sm text-[15px] text-text-muted transition-colors duration-150 hover:text-text"
+                    >
+                      Staff sign in
+                    </Link>
+                  </li>
+                  <li>
+                    <Link
+                      to="/accept-invitation"
+                      className="inline-flex min-h-11 items-center rounded-sm text-[15px] text-text-muted transition-colors duration-150 hover:text-text"
+                    >
+                      Accept invitation
+                    </Link>
+                  </li>
+                </ul>
+              </div>
+            </nav>
+          </div>
+
+          <div className="mt-10 flex flex-col gap-2 border-t border-border pt-6 text-[13px] leading-5 text-text-muted sm:flex-row sm:items-center sm:justify-between sm:gap-8">
+            <p>© 2026 OPDFlow. Academic project with commercial intent.</p>
+            <p>Built for outpatient departments in Nepal.</p>
+          </div>
         </div>
       </footer>
     </div>
