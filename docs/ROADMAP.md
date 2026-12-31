@@ -14,8 +14,8 @@ Work proceeds sequentially. Each phase ends with green local gates (lint, tests,
 | 7 | Clinical workspace, prescriptions, history | **Complete** |
 | 8 | Documents, sharing, lab workflow | **Complete** |
 | 9 | Analytics, forecasting, audit views, platform aggregates | **Complete locally** (local gates green; docs updated; pushed with Phase 9 commits) |
-| 10 | Landing page, waiting-room display live mode, Super Admin console, realtime polish | **Complete locally** (local gates green; docs updated; local commit) |
-| 11 | Hardening, full E2E, isolation/suspension verification, launch readiness | Planned |
+| 10 | Landing page, waiting-room display live mode, Super Admin console, realtime polish | **Complete locally** (local gates green; docs updated; pushed `2f2bfbb`) |
+| 11 | Hardening, full E2E, isolation/suspension verification, launch readiness | **Complete locally** (local gates green; docs updated; pushed `6d5867f`; audit clean) |
 
 ## Phase 0 — Discovery and architecture (complete)
 
@@ -130,7 +130,7 @@ Exit gate: `npm run lint`, `npm run test`, `npm run build` green; local database
 - Deployment verification (G4 on Vercel, migrations via DIRECT_URL, smoke tests on preview), README realities, docs/status/changelog complete.
 - Final commit/report; no feature outside MVP without owner approval.
 
-**Status: Complete locally (Phase 11).** Hardening and launch-readiness locally verified: shared shell CSP/security headers with `vercel.json` parity, exhaustive capability/route/IDOR/suspension test matrices, client bundle secret scan, contrast token fix (`#5F6C82`), and deterministic signed-URL test fix. Sequential gates on 2026-12-31: lint 0 errors/2 pre-existing advisory warnings; targeted 6 files/25 tests; full `npm run test` 43 files/341 tests (606.80s); build; `npm run check:client-bundle` (101 text assets clean); full `npm run test:e2e` 38/38 (5.6m) against the production bundle with the dev server stopped. Remaining external/unverified: hosted G4 (Vercel function execution) blocked without preview credentials; hosted live Supabase Realtime/display delivery, R2, and email unverified locally; design-skill scanners unavailable and not run; 3 high `npm audit` advisories in the Prisma CLI chain deferred pending a Prisma 8 upgrade. Exact decisions in ADR-037; evidence in `docs/TESTING.md` and `docs/IMPLEMENTATION_STATUS.md`.
+**Status: Complete locally (Phase 11).** Hardening and launch-readiness locally verified: shared shell CSP/security headers with `vercel.json` parity, exhaustive capability/route/IDOR/suspension test matrices, client bundle secret scan, contrast token fix (`#5F6C82`), and deterministic signed-URL test fix. Sequential gates on 2026-12-31: lint 0 errors/2 pre-existing advisory warnings; targeted 6 files/25 tests; full `npm run test` 43 files/341 tests (606.80s); build; `npm run check:client-bundle` (101 text assets clean); full `npm run test:e2e` 38/38 (5.6m) against the production bundle with the dev server stopped. `npm audit` and `npm audit --omit=dev` report 0 vulnerabilities after the `mysql2@3.27.0` and `effect@3.22.6` overrides. Phase 11 is pushed (`6d5867f`). Remaining external/unverified: hosted G4 (Vercel function execution) blocked without preview credentials; hosted live Supabase Realtime/display delivery, R2, and email unverified locally; design-skill scanners unavailable and not run. Exact decisions in ADR-037; evidence in `docs/TESTING.md` and `docs/IMPLEMENTATION_STATUS.md`.
 
 ## Deferred (not in MVP)
 

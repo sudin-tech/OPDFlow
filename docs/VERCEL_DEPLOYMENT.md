@@ -98,7 +98,7 @@ Only `VITE_`-prefixed values are embedded into the client bundle. **Never** pref
 
 - [ ] `npm ci`, lint, unit/integration tests, build, `npm run check:client-bundle`, and `npm run test:e2e` pass locally/CI.
 - [ ] Database migrations applied to the target Supabase project with `DIRECT_URL` before deploying code that requires them.
-- [ ] Required environment variables set for the target environment; no secret in `VITE_*`; review `npm audit` (3 high Prisma CLI-chain advisories currently deferred pending Prisma 8, see `docs/SECURITY.md` §12/§13).
+- [ ] Required environment variables set for the target environment; no secret in `VITE_*`; confirm `npm audit` reports 0 vulnerabilities (current overrides: `mysql2@3.27.0`, `effect@3.22.6`; see `docs/SECURITY.md` §12).
 - [ ] Deploy preview/production; confirm `/api/health` responds and a Prisma-backed read works (G4).
 - [ ] Check response headers on a shell route (`/`, `/login`, `/app`) and an API route: shell CSP/headers + HSTS from `vercel.json`, API CSP `default-src 'none'` + `Cache-Control: no-store`, and no CSP violations in the browser console.
 - [ ] Run a real smoke flow: sign in, switch clinic, check in, realtime update in a second browser, document upload, logout.
